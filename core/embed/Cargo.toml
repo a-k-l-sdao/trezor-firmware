@@ -73,6 +73,7 @@ heapless = { version = "0.9.4", features = ["ufmt"], default-features = false }
 lock_api = { version = "0.4.14", default-features = false }
 log = { version = "0.4.29" }
 minicbor = { version = "1.0.0", default-features = false }
+miniscript = { version = "13.2", default-features = false, features = [] }  # patched below
 num-derive = "0.4.2"
 num-traits = { version = "0.2.19", default-features = false, features = ["libm"] }
 pareen = { version = "0.3.3", path = "../../rust/pareen", default-features = false, features = ["libm", "easer"] }
@@ -123,3 +124,7 @@ toml = "0.8.23"
 zlib-rs = "0.6.3"
 
 xbuild = { path = "xbuild" }
+
+# vendored crates with specific patches over upstream
+[patch.crates-io]
+miniscript = { git = "https://github.com/trezor/rust-miniscript", rev = "3fde3f8daad8a9ddbc8b9d5d19f4b72112f8deee" }
