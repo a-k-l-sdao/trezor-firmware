@@ -408,6 +408,25 @@ enum MessageType {
     MessageType_TronUnDelegateResourceContract = 2212 [(wire_in) = true];
     MessageType_TronWithdrawBalance = 2213 [(wire_in) = true];
 
+    // Ward
+    MessageType_WardGetEntry = 2300 [(wire_in) = true];
+    MessageType_WardEntryRequest = 2301 [(wire_out) = true];
+    MessageType_WardEntryAck = 2302 [(wire_in) = true];
+    MessageType_WardSetEntry = 2303 [(wire_in) = true];
+    MessageType_WardDeleteEntry = 2304 [(wire_in) = true];
+    MessageType_WardLeafAck = 2305 [(wire_out) = true];
+    reserved 2306;  // was WardDebugSetRoot: the device derives its own root now
+    MessageType_WardSync = 2307 [(wire_in) = true];
+    MessageType_WardSyncAck = 2308 [(wire_out) = true];
+    MessageType_WardIngestAttestation = 2309 [(wire_in) = true];
+    MessageType_WardIngestAttestationAck = 2310 [(wire_out) = true];
+    MessageType_WardReconcile = 2311 [(wire_in) = true];
+    MessageType_WardReconcileAck = 2312 [(wire_out) = true];
+    MessageType_WardVerifyChain = 2313 [(wire_in) = true];
+    MessageType_WardVerifyChainAck = 2314 [(wire_out) = true];
+    MessageType_WardRollback = 2315 [(wire_in) = true];
+    MessageType_WardRollbackAck = 2316 [(wire_out) = true];
+    reserved 2317, 2318;  // WardRecoverCounter / Ack -- folded into WardRollback, which now
     // Benchmark
     MessageType_BenchmarkListNames = 9100 [(bitcoin_only) = true];
     MessageType_BenchmarkNames = 9101 [(bitcoin_only) = true];
