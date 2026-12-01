@@ -73,7 +73,7 @@ heapless = { version = "0.9.4", features = ["ufmt"], default-features = false }
 lock_api = { version = "0.4.14", default-features = false }
 log = { version = "0.4.29" }
 minicbor = { version = "1.0.0", default-features = false }
-miniscript = { version = "13.2", default-features = false, features = [] }  # patched below
+miniscript = { version = "13.2", default-features = false, features = [] }  # patched to exclude `secp256k1`
 num-derive = "0.4.2"
 num-traits = { version = "0.2.19", default-features = false, features = ["libm"] }
 pareen = { version = "0.3.3", path = "../../rust/pareen", default-features = false, features = ["libm", "easer"] }
@@ -127,4 +127,5 @@ xbuild = { path = "xbuild" }
 
 # vendored crates with specific patches over upstream
 [patch.crates-io]
-miniscript = { git = "https://github.com/trezor/rust-miniscript", rev = "3fde3f8daad8a9ddbc8b9d5d19f4b72112f8deee" }
+miniscript = { git = "https://github.com/trezor/rust-miniscript", rev = "4c97ad9b109621db4312e15c9f1852a3f66a5eaa" }
+bitcoin = { git = "https://github.com/trezor/rust-bitcoin", rev = "294fa7d71470efef5d4dec28d78b22d4a136f329" }

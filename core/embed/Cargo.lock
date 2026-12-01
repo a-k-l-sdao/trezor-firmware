@@ -134,7 +134,7 @@ dependencies = [
 [[package]]
 name = "bitcoin"
 version = "0.32.11"
-source = "git+https://github.com/trezor/rust-bitcoin?rev=9e83c1df5a508853dc8069c42408c317e0503e5f#9e83c1df5a508853dc8069c42408c317e0503e5f"
+source = "git+https://github.com/trezor/rust-bitcoin?rev=294fa7d71470efef5d4dec28d78b22d4a136f329#294fa7d71470efef5d4dec28d78b22d4a136f329"
 dependencies = [
  "base58ck",
  "bech32",
@@ -668,7 +668,7 @@ checksum = "68354c5c6bd36d73ff3feceb05efa59b6acb7626617f4962be322a825e61f79a"
 [[package]]
 name = "miniscript"
 version = "13.2.0"
-source = "git+https://github.com/trezor/rust-miniscript?rev=3fde3f8daad8a9ddbc8b9d5d19f4b72112f8deee#3fde3f8daad8a9ddbc8b9d5d19f4b72112f8deee"
+source = "git+https://github.com/trezor/rust-miniscript?rev=4c97ad9b109621db4312e15c9f1852a3f66a5eaa#4c97ad9b109621db4312e15c9f1852a3f66a5eaa"
 dependencies = [
  "bech32",
  "bitcoin",
