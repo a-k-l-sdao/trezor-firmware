@@ -458,6 +458,7 @@ def main() -> int:
                     provider,
                     screens,
                     base,
+                    credential,
                 )
     except ward_relay.WarddError as e:
         step("wardd answered", False, f"{e.code}: {e}")
@@ -484,6 +485,7 @@ def conflicts(
     provider_a: ward_relay.WarddProvider,
     screens_a: Screens,
     base: int,
+    credential_a: bytes | None = None,
 ) -> None:
     """Two devices of one wallet queue different values for the same entries while the WM is
     down; the second resolves them at its flush. `a` is the first device's offline session."""
@@ -778,6 +780,10 @@ def conflicts(
                     step, a, wardd_a, provider_a, screens_a, client_b, wardd_b, provider_b,
                     screens_b, base + 14,
                 )
+                stranded_on_a_rolled_back_branch(
+                    step, token, client, a, credential_a, wardd_a, provider_a, screens_a,
+                    client_b, credential_b, wardd_b, screens_b, base + 16,
+                )
     finally:
         debug_b.close()
 
@@ -987,6 +993,133 @@ def rollback_before_catch_up(
         shown,
     )
 
+
+def stranded_on_a_rolled_back_branch(
+    step: t.Callable[..., None],
+    token: str,
+    client_a: t.Any,
+    a: "Session",
+    credential_a: bytes | None,
+    wardd_a: ward_relay.WarddClient,
+    provider_a: ward_relay.WarddProvider,
+    screens_a: Screens,
+    client_b: t.Any,
+    credential_b: bytes | None,
+    wardd_b: ward_relay.WarddClient,
+    screens_b: Screens,
+    head: int,
+) -> None:
+    """GAP: A DEVICE STRANDED ON A ROLLED-BACK BRANCH, while no host holds the whole path.
+
+    Device 1 writes #head+1 while the relay refuses records. Device 2, through device 1's wardd
+    (which holds #head+1), writes #head+2 on top of it, then -- through its own wardd, which can
+    build only #head -- rolls the wallet back to #head: the WM accepts #head+3 with #head's root.
+    Device 1 is left on #head+1, a state the rollback removed, and the records are split: device
+    2's wardd holds the rollback but not #head -> #head+1 -> #head+2; device 1's wardd holds those
+    but not the rollback. Every way forward for device 1 -- sync, rejoin, its own rollback --
+    walks links one host lacks, so each is refused, and device 1 cannot adopt the wallet's head
+    until the records meet (here, once the relay accepts them again). If they never did -- a
+    wardd that lost its store -- device 1 would stay stranded: that is the gap.
+    See `test_ward_gap_a_rolled_back_device_cannot_adopt_without_its_links`."""
+    print("== WARD stack: GAP: a device stranded on a rolled-back branch", flush=True)
+    url_a = os.environ.get("WARDD_URL", ward_relay.WARDD_DEFAULT_URL)
+    url_b = os.environ.get("WARDD2_URL", "ws://127.0.0.1:21331")
+    owner = write_while_full(
+        step, a, wardd_a, provider_a, screens_a, wardd_b, head, b"late3", b"stranded"
+    )
+
+    with (
+        ward_relay.WarddClient(token, url_a) as b_via_a,
+        ward_relay.WarddClient(token, url_b) as a_via_b,
+    ):
+        # device 2 builds on device 1's #head+1, through device 1's wardd: the only host holding it
+        b = client_b.get_session(passphrase="")
+        ward_relay.open_store(b, b_via_a, evolu_node=evolu_node(b, credential_b))
+        ward_relay.sync(b, b_via_a)
+        provider = ward_relay.WarddProvider(b_via_a)
+        result = ward.set_entry(b, APP_ID, b"late4", b"on_top", provider)
+        provider.apply_result(result)
+        counter = ward_relay.sync(b, b_via_a)["counter"]
+        screens_b.take()
+        step(
+            "device 2, through device 1's wardd, wrote #%d on top of #%d"
+            % (head + 2, head + 1),
+            counter == head + 2,
+            f"counter={counter}",
+        )
+
+        # ...and rolls back to #head through its own wardd, which can build nothing above it
+        targets = ward_relay.recovery_targets(wardd_b)
+        kept = targets[0] if targets else {}
+        root = kept.get("root")
+        kept_root = bytes.fromhex(root) if root else None
+        b = client_b.get_session(passphrase="")
+        rolled = ward_relay.revert(b, wardd_b, kept.get("counter", head), kept_root)
+        screens_b.take()
+        step(
+            "device 2 rolled back to #%d through its own wardd: the WM accepted #%d"
+            % (head, head + 3),
+            kept.get("counter") == head and rolled.get("counter") == head + 3,
+            f"targets={targets[:2]} rolled={rolled}",
+        )
+
+        # DEVICE 1 IS ON #head+1, which the rollback removed. Device 2's wardd holds the
+        # rollback, not #head -> #head+1 -> #head+2; device 1's wardd holds those, not the rollback
+        def session_a() -> "Session":
+            return client_a.get_session(passphrase="")
+
+        a1 = session_a()
+        ward_relay.open_store(a1, a_via_b, evolu_node=evolu_node(a1, credential_a))
+        # each with the refusal it meets today: when the gap is closed, these steps say so
+        attempts: list[tuple[str, t.Callable[[], t.Any], str]] = [
+            (
+                "STRANDED: device 1 cannot sync through device 2's wardd (it lacks #%d -> #%d)"
+                % (head, head + 2),
+                lambda: ward_relay.sync(session_a(), a_via_b),
+                "reconcile adopts at most one step",
+            ),
+            (
+                "STRANDED: device 1 cannot rejoin through device 2's wardd",
+                lambda: ward_relay.sync(session_a(), a_via_b, rejoin=True),
+                "reconcile adopts at most one step",
+            ),
+            (
+                "STRANDED: device 1 cannot roll back to #%d through device 2's wardd" % head,
+                lambda: ward_relay.revert(session_a(), a_via_b, head, kept_root),
+                "the host cannot continue the chain",
+            ),
+            (
+                "STRANDED: device 1 cannot sync through its own wardd (it lacks the rollback)",
+                lambda: ward_relay.sync(session_a(), wardd_a),
+                "does not hold the link into the WM head",
+            ),
+        ]
+        for label, attempt, refusal in attempts:
+            try:
+                outcome = attempt()
+                step(label, False, f"it went through: {outcome}")
+            except (ward_relay.WarddError, exceptions.TrezorFailure) as e:
+                code = getattr(e, "code", type(e).__name__)
+                step(label, refusal in str(e), f"{code}: {e}")
+            screens_a.take()
+
+    # THE RECORDS MEET: storage is back, both wardds send theirs, and device 1 adopts the head
+    owner_limit(owner, STORAGE)
+    st_a, st_b = wait_replica(wardd_a, head + 3), wait_replica(wardd_b, head + 3)
+    step(
+        "storage added: both replicas build #%d" % (head + 3),
+        st_a.get("counter") == st_b.get("counter") == head + 3
+        and not st_a.get("behind")
+        and not st_b.get("behind"),
+        f"{st_a} / {st_b}",
+    )
+    synced = ward_relay.sync(session_a(), wardd_a)
+    shown = screens_a.take()
+    step(
+        "with the records, device 1 adopts #%d across the rollback" % (head + 3),
+        synced.get("counter") == head + 3 and "discarded" in shown.lower(),
+        f"{synced} | {shown}",
+    )
 
 if __name__ == "__main__":
     sys.exit(main())

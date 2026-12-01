@@ -100,6 +100,17 @@ SECTIONS = {
         "with the target's root, and device 1, which wrote the late change, must adopt the "
         "rollback that undoes it."
     ),
+    "GAP: a device stranded on a rolled-back branch": (
+        "A KNOWN GAP, reproduced. Device 1 writes while the relay refuses records; device 2, "
+        "through device 1's wardd, writes on top of it, then rolls the wallet back through its "
+        "own wardd. Device 1 is left on a state the rollback removed, and the records are split: "
+        "device 2's wardd holds the rollback but not the transitions up to device 1's head, "
+        "device 1's wardd holds those but not the rollback. Every way forward for device 1 -- "
+        "sync, rejoin, its own rollback -- walks links one host lacks, so each is refused: the "
+        "device is stranded until the records meet. Here they meet once the relay takes them "
+        "again; a wardd that lost its store would leave the device stranded for good. The "
+        "STRANDED steps record the refusals that make up the gap, not protections to keep."
+    ),
     "the WM restored from a backup, rolled forward": (
         "The WM's state is replaced by a backup taken at change #10, three changes behind the "
         "chain. Device 1 must notice during its sync, ask the user, sign the missing changes "
@@ -207,6 +218,49 @@ _STEPS = {
     "device 2 still reads late1, written before the rollback target": About(
         "The rollback restores the target's state, not an older one: late1, written before the "
         "target, is still there."
+    ),
+    "device 2, through device 1's wardd, wrote #18 on top of #17": About(
+        "Device 2 opens the store on device 1's wardd, the only host holding #17, syncs to it "
+        "and writes late4 on top: #18. The relay refuses these records too."
+    ),
+    "device 2 rolled back to #16 through its own wardd: the WM accepted #19": About(
+        "Back on its own wardd, which can build only #16, device 2 rolls the wallet back to "
+        "#16. It stands on the WM's head (#18), so it needs no history to do so: the WM accepts "
+        "the revert #19 with #16's root."
+    ),
+    "STRANDED: device 1 cannot sync through device 2's wardd": About(
+        "Device 1 holds #17, which the rollback removed; adopting #19 means walking back to #17, "
+        "and device 2's wardd holds the rollback but not #16 -> #17 -> #18. It has no link into "
+        "#18 from #17, so it sends WardReconcile -- its path for a device that approved the "
+        "rollback itself and can recognise it -- and device 1, which did not, refuses: "
+        "'reconcile adopts at most one step'. GAP: refused.",
+        refusal=True,
+    ),
+    "STRANDED: device 1 cannot rejoin through device 2's wardd": About(
+        "Asked to rejoin, device 2's wardd cannot name a fork point from what it holds, so it "
+        "never sends WardRejoin and falls back to the same reconcile, refused the same way. "
+        "(That the device refuses WardRejoin itself without the links is shown by the firmware "
+        "test test_ward_gap_a_rolled_back_device_cannot_adopt_without_its_links.) GAP: refused.",
+        refusal=True,
+    ),
+    "STRANDED: device 1 cannot roll back to #16 through device 2's wardd": About(
+        "A rollback to the attested #16 checks the target against device 1's own history, "
+        "#16 -> #17, which this host does not hold. GAP: refused.",
+        refusal=True,
+    ),
+    "STRANDED: device 1 cannot sync through its own wardd (it lacks the rollback)": About(
+        "Device 1's own wardd holds #17 and #18 but not the rollback, which the relay refused "
+        "to carry: it cannot build the WM's head. GAP: refused.",
+        refusal=True,
+    ),
+    "storage added: both replicas build #19": About(
+        "The relay takes records again: each wardd sends what it held, and both replicas now "
+        "hold the whole path -- #17, #18 and the rollback -- and build the WM's head."
+    ),
+    "with the records, device 1 adopts #19 across the rollback": About(
+        "Served the whole path, device 1's ordinary sync walks back from #19 to its #17 and "
+        "adopts the rolled-back head, saying what was discarded. This is what the gap withholds "
+        "while the records stay apart."
     ),
     "synced with the WM": About(
         "The device syncs: wardd fetches the WM's attested head and the device reconciles its "

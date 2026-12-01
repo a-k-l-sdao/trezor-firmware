@@ -50,6 +50,23 @@ mitigations.
 - **Missing payload data & receipt dates (Accepted):** Roll-forward (`F7.5`) re-authorizes steps
   from transition headers/receipts even if Evolu leaf ciphertexts were lost, and re-signed receipts
   carry the WM's latest confirmation timestamp (`H4.6`).
+- **Stranded secondary devices across lost Evolu records (`Option 1C` Accepted for MVP):**
+  - **Approving device — SOLVED (`F6.4`, `F7.4`):** A device at $M = 8$ facing live WM head
+    $N_{\text{wm}} = 10$ with missing Evolu links $9..10$ enters `ROUND_ATTESTED`, authorizes WM
+    step $10 \to 11$ carrying `root_8` (transitioning wallet state $8 \to 11$), records durable
+    `pending_revert_tag`, and adopts `(11, root_8)` directly on the next sync. `wardd` (`H5`) also
+    reports explicit `missing_records` status rather than sending doomed single-step reconciles.
+  - **Secondary devices — Accepted MVP Gap (`Option 1A` & `Force-Rejoin` Post-MVP):** Because the
+    MVP `T_body` wire format records `from_head = (10, root_10) -> to_head = (11, root_8)` ($\Delta = 1$
+    on WM), **other Trezors** of the wallet (at $\le 8$, or on the discarded $9..10$ branch, or on a
+    lost pre-rejoin local branch) do not hold Trezor A's `pending_revert_tag` and still hit missing
+    Evolu links $9..10$ when walking backwards from $11$.
+  - **Planned Post-MVP Fixes:** (1) **Bridge walk (`Option 1A`, `F5.1`):** Bind `target_counter: M`
+    into `TAG_REVERT` so secondary devices at $\le M$ step directly $(11, \text{root}_8) \to (8, \text{root}_8)$
+    verified by $M$'s cached WM receipt + `K_auth` link; (2) **Consent-based Force-Rejoin (`F7.5`):**
+    Allow devices stranded *above* $M$ ($9..10$) or on lost local branches to adopt a live-attested,
+    genesis-verified WM head after held confirmation.
+
 ## 4. Emulator Tooling
 
 - **UDP service-channel port bound:** Use emulator base ports $\le 65528$ until the launcher
