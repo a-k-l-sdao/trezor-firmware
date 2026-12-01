@@ -18,6 +18,26 @@ if TYPE_CHECKING:
 LinkSource = Callable[[int, Optional[bytes], int], list]
 
 
+def verify_chain(
+    session: "Session",
+    link_source: LinkSource,
+    max_links_per_ack: int = 64,
+) -> messages.WardVerifyChainAck:
+    """Adopt the attested head by walking back from it to the device's own head.
+
+    `link_source(to_counter, to_root, limit)` returns contiguous links ending at that state,
+    newest first; returning none ends the walk with a failure.
+    """
+    return _chain_walk(
+        session,
+        messages.WardVerifyChain(),
+        link_source,
+        max_links_per_ack,
+        messages.WardVerifyChainAck,
+        "the chain walk",
+    )
+
+
 # Links with WM attestations are ~250 bytes each; 16 keep a page well inside the 8704-byte buffer.
 _ACCEPTANCE_PAGE = 16
 

@@ -61,18 +61,52 @@ Define the canonical fixed-width transition preimage and dual authenticators
 
 ## F5.2 Implement complete chain verification and adoption
 
-From the anchor (with a WM, the transition attested in this round, bound to the device's nonce),
-walk backwards: request the record ending exactly at the running state, check the step size, verify
-the tag, continue from its start. The first record must start at the attested predecessor; the walk
-must land exactly on the stored counter and root. A one-step anchor needs only the tag.
+Verify an unbroken `K_auth`-authenticated ancestry path from a verified anchor transition back to
+the device's exact durable `(stored_counter, stored_root)` (for an unallocated wallet slot, walk
+back to genesis `(0, SHA-256(0x02))` per `F6.1`):
 
-Records of unaccepted writes cannot enter. A lower anchor is never adopted; the same counter with
-another root is a fork needing a [rejoin](../ward_roll_forward.md#reverting-and-rejoining). Crossed
-reverts are reported, not gated.
-
-Adopt in order: settle queued changes against crossed tags, persist head and time, set freshness,
-drop any session-only head, close the round. A cut between settling and persisting is a known gap
-([settle, then save](../gaps.md#publication-and-reads)).
+- **Anchor & walk rules:**
+  - **Zero-step anchor (`anchor.to_head == stored_head`):** Requires no history records and no
+    `K_auth` tag (supporting genesis `(0, empty) -> (0, empty)` and idle refreshes per `F6.4`).
+  - **Direct `pending_revert_tag` match (approving device across unbounded jump or demotion):** If
+    the anchor's verified `revert` `K_auth` tag matches the wallet slot's durable
+    `pending_revert_tag` (`F6.1`, `F7.4`), adopt `anchor.to_head` directly in one step—whether
+    `anchor.to_counter` jumps forward across missing Evolu records (e.g., `stored_counter = 8`
+    adopting `10 -> 11` carrying `root_8`), equals `stored_counter`, or demotes below
+    `stored_counter`.
+  - **One-step anchor (`anchor.from_head == stored_head`):** Verify only the anchor's `K_auth` tag
+    and step bounds (`F5.1`).
+  - **Multi-step backwards walk:** Verify the anchor's `K_auth` tag, initialize `revert_count` (`1`
+    if `anchor.kind == revert`, else `0`), set `cursor = anchor.from_head`, and iteratively request
+    the transition record whose `to_head == cursor`. Validate step bounds and `K_auth` tag (`F5.1`),
+    increment `revert_count` if `kind == revert`, mark any open local claim (`F7.1`) matching the
+    transition's `K_auth` tag, and update `cursor = record.from_head`.
+  - **Exact landing:** The walk must land **exactly** on `(stored_counter, stored_root)`. Any batch
+    transition that jumps across `stored_counter`
+    ($\text{from\_counter} < \text{stored\_counter} < \text{to\_counter}$) or lands on
+    `stored_counter` with a differing root aborts normal verification. Unaccepted draft writes
+    cannot enter because every link is cryptographically pinned by its successor's `from_head`.
+- **Boundary, fork, & revert-banner rules:**
+  - **Below floor (`anchor.to_counter < stored_counter`):** Never adopted in normal sync
+    (transitions live rounds to `WM_BEHIND` per `F6.4`), **except** when matching
+    `pending_revert_tag`.
+  - **Equal counter (`anchor.to_counter == stored_counter`, `anchor.to_root != stored_root`):**
+    Treated as a branch fork requiring [rejoin](../ward_roll_forward.md#reverting-and-rejoining),
+    **except** when matching `pending_revert_tag`.
+  - **Accurate revert notifications & queue base reset:**
+    - If adopted via `pending_revert_tag`, display `"Revert applied"` (never misattributing the
+      device's own revert to `"Another device"`).
+    - Otherwise, if `revert_count > 0`, display `"History crossed R revert(s)"` (reporting the
+      revert count $R$ accurately rather than calling $R$ a change count).
+    - Whenever an adoption crosses a walk with `revert_count > 0`, or adopts a single-step /
+      `pending_revert_tag` revert where `anchor.to_root != prior_stored_root`, clear
+      `has_verified_base = false` on all unoffered queued records of the wallet (`F7.3`) so restored
+      older `C_leaf` counters cannot mask conflicts at flush.
+- **Crash-safe adoption execution (`F6.4`, `F6.6`):** Write durable `adoption_intent` in the head
+  slot -> settle matched claims, reclaim superseded claims, and apply `has_verified_base` resets
+  (`F7.3`) -> finalize head slot to `(anchor.to_head, wm_signed_date, pending_revert_tag = None,
+  adoption_intent = None)` -> set session freshness (if live-attested), drop any session-only
+  provisional head, and close the round.
 
 ## F5.3 Add bounded history transfer and interruption handling
 
@@ -90,21 +124,22 @@ Bound memory usage and host stalls across arbitrarily long chains:
 
 ## F5.4 Offline and transport sync corner cases
 
-| Situation | Device behaviour |
+| Situation | Required Firmware Behavior |
 | --- | --- |
-| WM unreachable, cached attestation of N | Verify the signature, then walk to M from the attested predecessor. By default N is a session-only read position shown with its signed date. |
-| Same, persistence option on | Persist N without freshness; a missed revert can leave it on a discarded branch ([verified read](../threat_model.md#what-a-verified-read-means)). |
-| Cached attestation in a live session | Refused. |
-| MVP without WM | Chain alone decides; head always persisted. |
-| Host behind the WM | Walk fails; stay at M ([data loss](../ward-trie.md#recovery-after-data-loss-in-evolu)). |
-| Head below the stored one | Refused before any record. |
-| WM attests below the device | Not adopted; report the WM is behind ([roll-forward](../ward_roll_forward.md#evidence-for-each-step)). |
-| Same counter, other root | Fork; only a rejoin switches. |
-| Revert between M and N | Accepted; reverts reported. |
-| Publication reply lost | Stay at M; a queued change settles only when its own tag is crossed; lost races use the [retry path](../ward_transitions.md#competing-writers). |
-| New write session after an unlanded write | The old authorization can no longer land; a read-only attestation leaves it valid. |
+| **WM unreachable; explicit cached attestation of `N`** | Verify WM signature over host-supplied historical nonce, then walk `N -> M`. Default: hold `N` as a session-only read head (`OFFLINE_CAUGHT_UP`) displaying its Manager-signed date (`H5.1`). |
+| **Same, per-wallet offline persistence on** | Persist `N` and settle crossed claims via `adoption_intent` (`F6.6`) without setting freshness; warn that missed reverts can strand the device on a discarded branch ([verified read](../threat_model.md#what-a-verified-read-means)). |
+| **Cached attestation supplied in a live round** | Refused (nonce mismatch against `ROUND_OPEN(nonce)`). |
+| **Manager-free MVP build** | Verified `K_auth` chain `N -> M` alone decides; persist `N` without WM freshness. |
+| **Host behind live WM (`N_wm > M`, missing Evolu records)** | Walk cannot run; retain `stored_head = M` and record `ROUND_ATTESTED(att)` so the user can wait for Evolu or authorize an attested revert $N_{\text{wm}} \to N_{\text{wm}} + 1$ (`F7.4`). *(Secondary devices after an attested revert over permanently lost records are an accepted MVP gap; see below.)* |
+| **Offered cached head below `M`** | Refused before requesting any transition records. |
+| **Live WM attests below `M` (`N_wm < M` or `unregistered`)** | Not adopted (unless matching `pending_revert_tag`); record `WM_BEHIND` to enable [roll-forward](../ward_roll_forward.md#evidence-for-each-step) or demoting revert (`F7.4`). |
+| **Equal counter, differing root** | Fork (`WM_FORKED`); only a rejoin switches branches (unless matching `pending_revert_tag`). |
+| **Revert(s) crossed between `M` and `N`** | Adopted; report `"History crossed R revert(s)"` and reset `has_verified_base = false` on unoffered queued edits. |
+| **Publication reply lost** | Stay at `M`; queued claim settles on next sync iff its exact `K_auth` tag is crossed; displaced claims are reclaimed on live sync adoption and re-offered from the queue (`F7.3`). |
+| **New WM write session after unlanded write** | Old WM session signature can no longer land (superseded claim freed upon live sync adoption); read-only WM attestations leave active write sessions valid. |
 
-A head reached without a live attestation never sets freshness and never bases a write.
+**Invariant:** A head reached without a live, nonce-bound WM attestation in the current round never
+sets `SYNCED_FRESH` and never bases a write.
 
 ## Planned Post-MVP Extensions
 
