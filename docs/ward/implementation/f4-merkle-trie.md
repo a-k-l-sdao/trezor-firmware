@@ -145,13 +145,33 @@ remain visible to `C_leaf` conflict checks (`F7.2`) until intentionally purged:
 
 ## F4.6 Restore verified leaves into the offline queue
 
-Move a proven value into the offline store as a pinned copy or a pending change, so no unproven
-byte reaches flash. Derive `entry_key` from the identity (or check an opened `sealed_identity`
-derives it), verify and open the leaf (a pointer resolves against the same root), check capacity,
-then show identity, value, record kind, root freshness and any replaced record (a hold to replace a
-different value), and write one record holding only the value. A pending restore is a new intent
-published above the current head, never a revert
-([re-adding changes](../ward_roll_forward.md#changes-that-arrive-after-a-revert)).
+Import a trie-verified entry into the unified offline queue ([F10](f10-offline-queue.md),
+[F7.1](f7-rollback-batching.md)) as either a **pinned copy** or a **pending change**, ensuring no
+unproven byte reaches flash
+([re-adding changes](../ward_roll_forward.md#changes-that-arrive-after-a-revert)):
+
+- **Current vs. historical root provenance:**
+  - **Current head restore:** Verify `F4.2` directly against `stored_head` (or session-only
+    caught-up head).
+  - **Historical root restore:** Authenticate `(M_hist, root_hist)` first via an `F5.2` chain walk
+    from `stored_head` or a verified cached WM attestation receipt (`F6.2`) plus its `K_auth`
+    transition tag.
+- **Entry verification & pointer safety:** Derive `entry_key` from the supplied plaintext identity
+  (or decrypt `sealed_identity` and verify it derives `entry_key`), verify `F4.2` membership and
+  open `sealed_content` (refusing `"tombstone"` leaves as value restores), and check `F10` slot
+  capacity. If the leaf is a `"pointer"`, resolve its single-hop same-application target against the
+  **same** root for a `pinned_copy`, and refuse importing a followed target as a literal
+  `queued_change` under the pointer's identity unless the user explicitly confirms replacing the
+  pointer with a direct value.
+- **Individual per-entry user approval & persistence:** Every restored entry is individually
+  confirmed on the Trezor screen showing entry identity, plaintext value, target record kind, root
+  provenance (freshness status, historical counter `M_hist`, and the **historical Manager-signed
+  attestation date** when restoring from a historical root), and any existing local value being
+  replaced (hold-to-confirm on differing values). Persist a compact value-only record (`base_counter
+  = stored_counter, has_verified_base = true` when restored from `stored_head`; `has_verified_base =
+  false` when restored from an earlier historical root so any differing current value triggers
+  conflict review on publish). Pending restores always publish as new forward writes above the
+  current head, never as reverts.
 
 ## F4.8 Listing of all or filtered entries
 
