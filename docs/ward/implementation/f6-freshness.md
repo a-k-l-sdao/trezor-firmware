@@ -107,23 +107,19 @@ device's own publication nonce.
 
 ## F6.6 Verify atomic updates and power-loss recovery
 
-Show that an interruption never mixes root and counter from different heads, lowers the floor, or
-strands a queued change.
-
-Persisted: the head (on adoption and persisted catch-up only), one claim per offered change, the
-persistence setting and host pins. Session state is never persisted. Required ordering:
-
-- A claim is written before its record is flagged offered and before anything leaves the device;
-  a batch checks room for all claims first. A cut in between leaves a harmless unused claim.
-- Settlement runs before the head write; a cut between them is the known
-  [settle-then-save gap](../gaps.md#publication-and-reads).
-- A cut during the head write must yield the old head, the new head or a detected storage fault,
-  never a missing slot read as "counter zero, no root".
-- Walks write nothing until complete. An unreadable claim warns first; declining aborts adoption.
-
-After restart: root and counter belong to one adoption; the counter is not lower unless an approved
-demotion completed; every offered record has a claim; after a sync each queued change has landed
-once or is offerable again.
+- **Offer order:** Check batch claim capacity -> write claims (`F10.3`) -> flag records `offered` ->
+  transmit signature.
+- **Two-phase `adoption_intent` commit (closes settle-then-save window):**
+  1. Persist `adoption_intent = (target_head, wm_date, matched_claim_mask, reclaim_superseded, reset_unoffered_bases)`
+     inside the wallet's head slot while keeping `M` intact.
+  2. Idempotently settle matched claims, reclaim superseded claims, and reset `has_verified_base` if
+     flagged (`F7.3`).
+  3. Atomically overwrite the head slot with `N`, `pending_revert_tag = None`, and
+     `adoption_intent = None`. Any boot/sync finding a non-empty `adoption_intent` replays Steps
+     2–3 to completion before opening a new round.
+- **Torn flash writes:** Underlying storage should swap sealed slots atomically; if hardware tears a
+  write, CRC/AEAD verification surfaces an explicit `no_root` storage fault (accepted hardware risk)
+  rather than `(0, empty)`.
 
 ## Related
 
