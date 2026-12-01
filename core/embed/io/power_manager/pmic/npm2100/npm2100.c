@@ -600,6 +600,7 @@ static void npm2100_i2c_callback(void* context, i2c_packet_t* packet) {
     }
 
     drv->state = NPM2100_STATE_IDLE;
+    drv->adc_channel_id = NPM2100_NO_CHANNEL_SELECTED;
 
     // I2C operation will be retried until it succeeds or
     // the error limit is reached
