@@ -738,3 +738,16 @@ def reset_app(session: "Session") -> messages.WardResetAppAck:
     """Retire the pinned WARD app, on confirmation. Discards nothing; `was_bound` says whether a
     pin was retired."""
     return session.call(messages.WardResetApp(), expect=messages.WardResetAppAck)
+
+
+def reset_service(
+    session: "Session", force: bool = False
+) -> messages.WardResetServiceAck:
+    """Unbind the WARD service daemon, on confirmation (service builds, ordinary session).
+
+    Refused while queued changes are unresolved unless `force`; `unresolved` reports them.
+    """
+    return session.call(
+        messages.WardResetService(force=force or None),
+        expect=messages.WardResetServiceAck,
+    )
