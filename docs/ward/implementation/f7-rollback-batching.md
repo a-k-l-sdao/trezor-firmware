@@ -107,21 +107,11 @@ device at $M = 8$, WM at $N_{\text{wm}} = 10$), or `WM_BEHIND` ($N_{\text{wm}} <
 
 ## F7.6 Protect recovery and queue flows against authorization replay
 
-Every authorization must move the wallet only from the state it was made for to the state the user
-approved, at most once. Both authenticators cover kind, wallet identity and both heads; the WM
-authorization also covers the session nonce and is accepted only in that
-[session](../ward_transitions.md#sessions) from the WM's current head.
-
-| Operation | Binding |
-| --- | --- |
-| Revert | Starts at the attested WM head; consent names the exact transition; it ends the session, so each revert needs its own sync. |
-| Rejoin | Only from an attested round; adoption closes the round. |
-| Roll-forward | Only in the round that detected the restore; each page starts at the freshly attested WM head. |
-| Lost race | A wallet-authenticated [retry token](../ward_transitions.md#competing-writers); any new authorization is on the current head. |
-| Queued change | A claim settles only its exact transition and record generation. |
-
-Attestations, consent and roll-forward state never outlive the connection. A backed-up queued change
-has no replay bound; the user confirms the restore.
+Every transition signature binds `kind`, `ward_id`, `from_head`, `to_head`, and `session_nonce`:
+reverts close the session and consume `pending_revert_tag` once; rejoins consume the `WM_FORKED`
+round; two-pass roll-forwards verify full ancestry before signing; Stage 2 purges (`F4.5`) require
+`SYNCED_FRESH` + verified tombstone proof; and claims settle strictly by `wallet_tag` +
+`generation`.
 
 ## Planned Post-MVP Extensions
 
