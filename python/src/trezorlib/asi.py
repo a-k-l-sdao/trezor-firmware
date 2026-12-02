@@ -31,8 +31,8 @@ if TYPE_CHECKING:
     from .tools import Address
     from .transport.session import Session
 
-# Placeholder coin type 9999: ASI has no registered SLIP-44 value yet.
-DEFAULT_BIP32_PATH = "m/44h/9999h/0h/0/0"
+# Placeholder coin type 9998: ASI has no registered SLIP-44 value yet.
+DEFAULT_BIP32_PATH = "m/44h/9998h/0h/0/0"
 DECIMALS = 18
 TESTNET_SHARD_ID = "root"
 UINT256_MAX = (1 << 256) - 1

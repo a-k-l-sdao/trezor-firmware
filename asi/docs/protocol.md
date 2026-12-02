@@ -174,8 +174,8 @@ Vectors reproduced by the harness (`common/tests/fixtures/asi/vectors.json`):
 | node test vector, 65 × `0x00` | `1111WPpi6SB8FpNMtC9drZg3R8T1fH2BVyT52xPUXBbdKDfmskG1r` |
 | node test vector, 65 × `0x11` | `1111pdZDG4MZ3eBfaipaD22VXmbFY6PW9ZdGDWdEcXZz4gGxTxgn9` |
 | node test vector, 65 × `0x22` | `11112CXAkc8pV2AMHUSgHGbFkqovgyY9SRja4ZLSpRC9q7qYZx5SVc` |
-| `m/44'/9999'/0'/0/0` (test mnemonic) | `11117hJwnEmaYPAHDSLQXvkVQWFLa52DTtuv1UtJErRk5EYamVTJt` |
-| `m/44'/9999'/0'/0/1` (test mnemonic; the firmware forbids this path in strict mode) | `11112wi2D2bNkqXJh1ZF2ixrhBrs79PwGnywTja9gf3SjjQPYkhuas` |
+| `m/44'/9998'/0'/0/0` (test mnemonic) | `1111hELB4DoD4CXoVBveqjFjmdVbEZtdoAp7YsC5aT8aJGJdoyEkW` |
+| `m/44'/9998'/0'/0/1` (test mnemonic; the firmware forbids this path in strict mode) | `11112gdEDNKy6WHr5zxpeG5Twqbv71FWTo3XMtkvthyybrnkMUXqf3` |
 
 The first three match `f1r3node-rust@ffa5638:casper/src/test/resources/VaultAddressTest.rho`
 exactly.
@@ -295,7 +295,7 @@ personal-message domain. This fork never emits it: the firmware signs only `"sec
 (Blake2b-256 domain). A key that also signs Ethereum personal messages could have those
 signatures accepted as ASI deploys under `secp256k1:eth`. The dedicated coin type keeps ASI keys
 apart from Ethereum app keys only under strict safety checks: under Prompt, the Ethereum app
-accepts `m/44'/9999'/...` after a path warning, and `EthereumSignMessage` over a
+accepts `m/44'/9998'/...` after a path warning, and `EthereumSignMessage` over a
 `DeployDataProto` there yields a valid `secp256k1:eth` deploy (see the threat model).
 
 ## 7. Derivation path and SLIP-44
@@ -307,9 +307,11 @@ accepts `m/44'/9999'/...` after a path warning, and `EthereumSignMessage` over a
 - SLIP-44 at `satoshilabs/slips@02e7b618deb32952acf77aceb0b6ba984c2420b5`
   (2026-11-20) has **no ASI, REV, RChain or F1R3 entry**
   (`slip-0044.md`, checked by searching the full table).
-- No registered coin type exists, so this fork uses **placeholder `9999`**, clearly marked
-  unregistered, until a value is assigned. It must never be coin type 60. The path is
-  `m/44'/9999'/account'/0/0` (`change` and `index` fixed to 0); see `asi/docs/adr/0001-key-path-and-signing.md`. Replace the
+- No registered coin type exists, so this fork uses **placeholder `9998`**, clearly marked
+  unregistered, until a value is assigned. `9998` is free on the table at `02e7b618` and not
+  claimed by an open PR (checked 2026-12-02). The fork first used `9999`, which is registered to
+  "Bitcoin God" (GOD); see the correction in ADR-0001. It must never be coin type 60. The path is
+  `m/44'/9998'/account'/0/0` (`change` and `index` fixed to 0); see `asi/docs/adr/0001-key-path-and-signing.md`. Replace the
   value before any production use; see the SLIP-44 tracking issue in the fork.
 
 ## 8. Networks

@@ -31,7 +31,7 @@ const NODE_TAG: &str = "dev (v0.4.46-canary.5970-40-gffa56387d)";
 
 /// Unregistered placeholder. See `asi/docs/adr/0001-key-path-and-signing.md`.
 /// It must never be coin type 60 or a value registered to another chain.
-const ASI_COIN_TYPE: u32 = 9999;
+const ASI_COIN_TYPE: u32 = 9998;
 
 /// Trezor's public test mnemonic. It is intentionally public and must never
 /// hold funds.

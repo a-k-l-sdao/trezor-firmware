@@ -43,7 +43,7 @@ its signing, serialization and admission code match the pin (`docs/protocol.md` 
 - Firmware app `core/src/apps/asi/` (messages 9300–9305 in `common/protob/messages-asi.proto`):
   `AsiGetPublicKey`, `AsiGetAddress`, `AsiSignTransfer`. The device builds the transfer term from
   `ASI_TRANSFER_TEMPLATE_V1`, serializes `DeployDataProto`, hashes with Blake2b-256 and signs
-  (secp256k1, DER, low-S). Path `m/44'/9999'/account'/0/0` (placeholder coin type).
+  (secp256k1, DER, low-S). Path `m/44'/9998'/account'/0/0` (placeholder coin type).
 - `trezorlib.asi` and `trezorctl asi get-address | get-public-key | sign-transfer`.
 - Tests: firmware unit tests (`core/tests/test_apps.asi.helpers.py`, deploy table generated from
   `vectors.json` by `scripts/gen-unit-vectors.py`), device tests (`tests/device_tests/asi/`),
@@ -74,19 +74,23 @@ Emulator runs on 2026-12-02 (`asi/scripts/test-models.sh`, debuglink `test-live`
 
 | Model | Firmware unit tests | Device tests | UI fixtures |
 | --- | --- | --- | --- |
-| T2T1 | 12 passed | 59 passed | recorded, then `--ui=test` passed |
-| T2B1 | 12 passed | 59 passed | recorded, then `--ui=test` passed |
-| T3B1 | 12 passed | 59 passed | recorded, then `--ui=test` passed |
-| T3T1 | 12 passed | 59 passed | recorded |
-| T3W1 | 12 passed | 59 passed | recorded |
+| T2T1 | 12 passed | 60 passed | recorded |
+| T2B1 | 12 passed | 60 passed | recorded |
+| T3B1 | 12 passed | 60 passed | recorded |
+| T3T1 | 12 passed | 60 passed | recorded |
+| T3W1 | 12 passed | 60 passed | recorded |
+
+Rerun 2026-12-02 after the coin-type correction (9999 → 9998, see ADR-0001); recording only
+completes when every test passes. The earlier 59-test run also replayed T2T1/T2B1/T3B1 with
+`--ui=test`.
 
 Node-side checks:
-- `asi-conformance verify` on the 17 emulator-signed bodies (T3B1 build) and their 51 tampered copies
+- `asi-conformance verify` on the 17 emulator-signed bodies (T3W1 build, coin type 9998) and their 51 tampered copies
   (`scripts/verify-input.py`): 68/68 as expected.
 - `scripts/node-template-check.sh`: passes on the `dev` pin and on the testnet commit `7d3455afe56d`.
 
-Public testnet (2026-12-02, `scripts/testnet-e2e`, T2T1 emulator): 0.001 ASI transfer signed on
-the emulator, accepted (HTTP 200) and finalized in block 51261, deploy ID
+Public testnet (2026-12-02, `scripts/testnet-e2e`, T2T1 emulator, **under the former coin type
+9999**; not yet repeated on 9998): 0.001 ASI transfer signed on the emulator, accepted (HTTP 200) and finalized in block 51261, deploy ID
 `304402206c8170675e4473e75462c835526f7866f8aa50a2a97661e2d64a51fd138b3b1902200b52e97e0453cf6696d6de0135ac2d616c1267b8f186c857a6bd03165ad43f05`;
 balances changed by exactly one transfer plus 414,799 phlo. Details in
 [`docs/testnet-log.md`](docs/testnet-log.md).
@@ -117,5 +121,5 @@ Known limitation: the label "ASI shard" is hard-coded English (no translation ke
 
 1. Decide on per-network key separation before any non-testnet `root` shard exists
    (`docs/threat-model.md` §5).
-2. Replace coin type 9999 once SLIP-44 assigns one (fork issue #2).
+2. Replace coin type 9998 once SLIP-44 assigns one (fork issue #2).
 3. Optional Phase C (arbitrary Rholang signing).

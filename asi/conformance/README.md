@@ -40,7 +40,7 @@ build without them. This is an x86-64 host tool; it never goes to the device.
    `crypto/src/rust/signatures/secp256k1.rs` test module. If the harness is not using the same
    crypto code as the node, this fails first.
 2. **Addresses** — the node's `VaultAddressTest.rho` vectors (arbitrary 65-byte strings) plus
-   keys derived from the public Trezor test mnemonic at `m/44'/9999'/<account>'/0/<index>`.
+   keys derived from the public Trezor test mnemonic at `m/44'/9998'/<account>'/0/<index>`.
    Also records that a 33-byte compressed key yields **no** vault address.
 3. **Deploys** — builds the transfer term from structured fields, encodes `DeployDataProto`
    with the node model, hashes it, signs it with the node's `Signed::create`, verifies it with
@@ -64,7 +64,7 @@ this repository.
 
 ## Coin type
 
-`9999` is a **placeholder**, not a registered SLIP-44 value. It exists so the work can proceed
+`9998` is a **placeholder**, not a registered SLIP-44 value. It exists so the work can proceed
 without coin type 60. See `asi/docs/adr/0001-key-path-and-signing.md`; the value must be
 replaced before any production use.
 

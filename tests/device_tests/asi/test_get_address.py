@@ -62,10 +62,11 @@ def test_get_public_key_show(session: Session):
     [
         "m/44h/60h/0h/0/0",  # Ethereum coin type is never ASI
         "m/44h/195h/0h/0/0",
-        "m/49h/9999h/0h/0/0",
-        "m/44h/9999h/0h/0/1",  # non-standard index under the ASI coin type
-        "m/44h/9999h/101h/0/0",  # account above the schema limit
-        "m/44h/9999h",
+        "m/49h/9998h/0h/0/0",
+        "m/44h/9999h/0h/0/0",  # Bitcoin God's coin type (former placeholder, by mistake)
+        "m/44h/9998h/0h/0/1",  # non-standard index under the ASI coin type
+        "m/44h/9998h/101h/0/0",  # account above the schema limit
+        "m/44h/9998h",
     ],
 )
 def test_forbidden_path(session: Session, path: str):
@@ -86,7 +87,7 @@ def test_nonstandard_path_with_prompt_shows_warning(session: Session):
         session, safety_checks=messages.SafetyCheckLevel.PromptTemporarily
     )
     vector = next(
-        v for v in VECTORS["addresses"] if v["derivation_path"] == "m/44'/9999'/0'/0/1"
+        v for v in VECTORS["addresses"] if v["derivation_path"] == "m/44'/9998'/0'/0/1"
     )
     with session.test_ctx as client:
         # On delizia/eckhart the warning's default action is cancel.

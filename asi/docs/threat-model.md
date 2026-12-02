@@ -66,9 +66,9 @@ so the user must compare the full string.
 60), or with a hidden non-standard path.
 
 **Mitigation.**
-- `helpers.check_coin_type` rejects every path not under `m/44'/9999'`, whatever the safety
+- `helpers.check_coin_type` rejects every path not under `m/44'/9998'`, whatever the safety
   checks setting. This is stricter than upstream's generic handling, and intended (ADR-0001).
-- Inside `m/44'/9999'`, the keychain schema `m/44'/coin_type'/account'/0/0` (account 0–100)
+- Inside `m/44'/9998'`, the keychain schema `m/44'/coin_type'/account'/0/0` (account 0–100)
   applies:
   - Strict safety checks reject anything else with "Forbidden key path".
   - Prompt mode shows upstream's non-standard-path warning (`confirm_path_warning`).
@@ -81,8 +81,8 @@ so the user must compare the full string.
 - `unit: test_coin_type`.
 
 **Residual risk.**
-- `9999` is an unregistered placeholder ([issue #2](https://github.com/a-k-l-sdao/trezor-firmware/issues/2)).
-- Other Trezor apps can still derive `m/44'/9999'/…` keys under prompt mode (see §4).
+- `9998` is an unregistered placeholder ([issue #2](https://github.com/a-k-l-sdao/trezor-firmware/issues/2)).
+- Other Trezor apps can still derive `m/44'/9998'/…` keys under prompt mode (see §4).
 
 ## 4. Cross-protocol signing
 
@@ -92,7 +92,7 @@ accepted as an ASI deploy, or the reverse.
 **Analysis.**
 - ASI deploys with `sigAlgorithm = "secp256k1"` sign `Blake2b-256(DeployDataProto)`. No other
   Trezor app signs a raw Blake2b-256 digest of attacker-chosen bytes with a secp256k1 key under
-  `m/44'/9999'`.
+  `m/44'/9998'`.
 - The node also accepts `sigAlgorithm = "secp256k1:eth"` (alias `secp256k1-eth`). That
   algorithm verifies `Keccak256("\x19Ethereum Signed Message:\n" || len || DeployDataProto)`
   (`crypto/src/rust/signatures/signatures_alg.rs:88-89`, `signed.rs:101-108,122-126`). This is
@@ -100,19 +100,19 @@ accepted as an ASI deploy, or the reverse.
   `EthereumSignMessage`.
 
 **Mitigation.**
-- The ASI app only ever emits `"secp256k1"`. The ASI key lives under coin type 9999, which the
+- The ASI app only ever emits `"secp256k1"`. The ASI key lives under coin type 9998, which the
   Ethereum app refuses in strict mode, so a default-configured device cannot be tricked into an
-  `secp256k1:eth` signature with an ASI key. Without a network definition for slip44 9999, the
+  `secp256k1:eth` signature with an ASI key. Without a network definition for slip44 9998, the
   Ethereum keychain falls back to coin types `(60, 1)`
   (`core/src/apps/ethereum/keychain.py:107-122`). That changes if a Trezor-signed Ethereum
-  network definition ever carries slip44 9999, which is one more reason the placeholder must be
+  network definition ever carries slip44 9998, which is one more reason the placeholder must be
   replaced.
 - Changing `sigAlgorithm` on an ASI signature does not help an attacker: the node then
   recomputes a different hash and verification fails.
 
 **Residual risk (important).**
 - With safety checks set to prompt, the Ethereum app will sign a personal message at
-  `m/44'/9999'/0'/0/0` after a non-standard-path warning. A host could present a serialized
+  `m/44'/9998'/0'/0/0` after a non-standard-path warning. A host could present a serialized
   `DeployDataProto` (a transfer out of the ASI vault) as an "Ethereum message". The node would
   accept it as an ASI deploy under `secp256k1:eth`.
 - The ASI app cannot prevent this. The mitigations are strict mode (the default) and user
@@ -144,9 +144,9 @@ accepted as an ASI deploy, or the reverse.
 - A malicious host can also pick `validAfterBlockNumber` for another `root` network's height,
   since that field is signed but not shown. An honest testnet signature is replayable on
   another `root` network while both chains' heights are within the deploy lifespan window.
-- Mitigation options need a decision outside this prototype (§4 fixes coin type 9999): a
+- Mitigation options need a decision outside this prototype (§4 requires one dedicated coin type per chain): a
   separate coin type or account per network, or a network-specific shard name on mainnet.
-  Until then the coin-9999 key must hold funds on one `root` network only.
+  Until then the coin-9998 key must hold funds on one `root` network only.
 
 ## 6. Integer truncation and overflow
 
@@ -293,7 +293,7 @@ closed), and an emulator-signed transfer finalized on the live testnet on 2026-1
 | --- | --- | --- |
 | 4 | `secp256k1:eth` lets an Ethereum-app personal message at an ASI path become an ASI deploy (prompt mode only) | important |
 | 5 | Shard `root` is generic; the signed preimage has no network ID | important |
-| 3 | Coin type 9999 is an unregistered placeholder | important (before production) |
+| 3 | Coin type 9998 is an unregistered placeholder | important (before production) |
 | 12 | Template proven on the live testnet once (one amount, one recipient state) | low |
 | 11 | Runtime transfer failures still charge phlo and do not fail the deploy | low (host UX) |
 | 10 | Emulator vs hardware memory | low |

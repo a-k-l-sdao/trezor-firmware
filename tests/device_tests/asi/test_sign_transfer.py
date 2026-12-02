@@ -32,7 +32,7 @@ from ...input_flows import InputFlowConfirmAllWarnings
 pytestmark = [pytest.mark.altcoin, pytest.mark.asi, pytest.mark.models("core")]
 
 VECTORS = json.loads((COMMON_FIXTURES_DIR / "asi" / "vectors.json").read_text())
-SENDER_PATH = parse_path("m/44h/9999h/0h/0/0")
+SENDER_PATH = parse_path("m/44h/9998h/0h/0/0")
 RECIPIENT = next(
     v["uncompressed_address"]
     for v in VECTORS["addresses"]
@@ -146,7 +146,7 @@ def _raw_request(session: Session, **overrides) -> None:
         (dict(shard_id="x" * 65), "Invalid shard ID"),
         (dict(shard_id="ro ot"), "Invalid shard ID"),
         (dict(address_n=parse_path("m/44h/60h/0h/0/0")), "Forbidden key path"),
-        (dict(address_n=parse_path("m/44h/9999h/0h/1/0")), "Forbidden key path"),
+        (dict(address_n=parse_path("m/44h/9998h/0h/1/0")), "Forbidden key path"),
     ],
 )
 def test_sign_transfer_rejected_before_ui(session: Session, overrides, error):

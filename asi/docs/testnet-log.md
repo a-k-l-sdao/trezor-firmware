@@ -2,6 +2,9 @@
 
 Appended by `asi/scripts/testnet-e2e`. Emulator signing only; no secrets are recorded.
 
+Entries dated 2026-12-02 before the coin-type correction used `m/44'/9999'/...` (Bitcoin God's
+coin type, used by mistake; see ADR-0001). The firmware now derives `m/44'/9998'/...`.
+
 ## 2026-12-02 21:22 UTC — blocked on funding
 
 - Commit: `24ea60de07`

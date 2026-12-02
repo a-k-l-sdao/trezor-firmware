@@ -111,11 +111,11 @@ whose `validAfterBlockNumber` is more than `deployLifespan` (300) blocks behind 
 
 | # | Command | Expected on device | Expected result |
 | --- | --- | --- | --- |
-| 1 | `trezorctl asi get-address -d` | Address screen, path `m/44'/9999'/0'/0/0`, an address starting `1111` | Same address printed on the host |
+| 1 | `trezorctl asi get-address -d` | Address screen, path `m/44'/9998'/0'/0/0`, an address starting `1111` | Same address printed on the host |
 | 2 | `trezorctl asi get-address -d -C` | Same address in 4-character chunks | Same as 1 |
 | 3 | `trezorctl asi get-public-key -d` | 130 hex characters starting `04` | Host prints the same key |
 | 4 | `trezorctl asi get-address -n "m/44h/60h/0h/0/0"` | Nothing | `Failure: Forbidden key path` |
-| 5 | `trezorctl asi get-address -n "m/44h/9999h/0h/0/1"` | Nothing (strict) | `Failure: Forbidden key path` |
+| 5 | `trezorctl asi get-address -n "m/44h/9998h/0h/0/1"` | Nothing (strict) | `Failure: Forbidden key path` |
 | 6 | `trezorctl asi sign-transfer -t $RECIPIENT -a 0.000000000000000001 --phlo-price 100000000000 --phlo-limit 1000000 --valid-after $HEIGHT` | ① Network "ASI shard root" + sender; ② recipient + `0.000000000000000001 ASI`; ③ total and maximum fee `0.1 ASI`; hold/confirm | JSON `DeployRequest` with `"shardId": "root"`, `"sigAlgorithm": "secp256k1"` |
 | 7 | Same as 6, press cancel on any screen | Flow aborts | `Failure: Cancelled` / `ActionCancelled` |
 | 8 | Same as 6 with `--shard-id mainnet` | Nothing | `Failure: Unknown shard ID` |

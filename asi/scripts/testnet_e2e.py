@@ -4,7 +4,7 @@
 Run through asi/scripts/testnet-e2e, which starts the debuglink emulator.
 
 - The mnemonic comes from ASI_TESTNET_MNEMONIC only and is never printed.
-- Sender m/44'/9999'/0'/0/0, recipient m/44'/9999'/1'/0/0 (same seed), so
+- Sender m/44'/9998'/0'/0/0, recipient m/44'/9998'/1'/0/0 (same seed), so
   funds stay with the operator.
 - At most MAX_SUBMISSIONS deploys and at most MAX_TRANSFER base units moved.
 - Results are appended to asi/docs/testnet-log.md. No secret is written.
@@ -45,8 +45,8 @@ HTTP_TIMEOUT = 20
 FINALIZE_TIMEOUT = 15 * 60
 POLL_INTERVAL = 10
 
-SENDER_PATH = parse_path("m/44h/9999h/0h/0/0")
-RECIPIENT_PATH = parse_path("m/44h/9999h/1h/0/0")
+SENDER_PATH = parse_path("m/44h/9998h/0h/0/0")
+RECIPIENT_PATH = parse_path("m/44h/9998h/1h/0/0")
 
 REPO = Path(__file__).resolve().parents[2]
 LOG = REPO / "asi/docs/testnet-log.md"

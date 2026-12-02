@@ -25,11 +25,11 @@ Three constraints shape this ADR:
 
 ### 1. Coin type and path
 
-- Use a **clearly labelled placeholder coin type, `9999`**, until SLIP-44 assigns one.
+- Use a **clearly labelled placeholder coin type, `9998`**, until SLIP-44 assigns one.
   The constant is `SLIP44_ID` in `core/src/apps/asi/__init__.py`, with a comment marking it as
-  unregistered. The device shows the plain path `m/44'/9999'/...`; the docs, CLI help and
+  unregistered. The device shows the plain path `m/44'/9998'/...`; the docs, CLI help and
   changelog mark the coin type as an unregistered placeholder.
-- Fixed path: **`m/44'/9999'/account'/0/0`**. The host chooses `account` (bounded); `change`
+- Fixed path: **`m/44'/9998'/account'/0/0`**. The host chooses `account` (bounded); `change`
   and `index` are fixed to `0`. Any other shape is rejected before derivation. Under
   `safety_checks = Prompt`, a non-standard path may be shown with an explicit
   "non-standard path" warning, but the default is strict rejection.
@@ -42,9 +42,17 @@ Why not coin type 60: two chains would derive the same private key from the same
 signature produced for one could be replayed in the other's signing domain. The task forbids it
 and the risk is not worth the wallet-SDK convenience.
 
-Why `9999`: it is unassigned on the SLIP-44 table at the cited revision, is easy to recognise as
+**Correction (2026-12-02).** This ADR first chose `9999`, claiming it was unassigned. That was
+wrong: `9999` is registered to "Bitcoin God" (GOD) on the SLIP-44 table, already at the cited
+revision `02e7b618`, so it broke the task rule "never any other chain's coin type". The
+placeholder is now `9998`. Addresses derived under `9999` (test vectors, the first testnet run)
+are no longer reachable from the firmware; the device rejects `m/44'/9999'/...` as a forbidden
+path (`tests/device_tests/asi/test_get_address.py`).
+
+Why `9998`: it is unassigned on the SLIP-44 table at `02e7b618` and not claimed by any open
+`satoshilabs/slips` pull request (both checked 2026-12-02), is easy to recognise as
 a placeholder in logs and reviews, and is far from low-numbered registered types. It must be
-replaced with the registered value before production. Registered accounts derived under `9999`
+replaced with the registered value before production. Registered accounts derived under `9998`
 will **not** be reachable after the switch; the fork issue tracks the decision and the migration
 note is part of this ADR's consequences.
 
@@ -119,7 +127,7 @@ available until Phase C is enabled.
 
 ## Consequences
 
-- **Migration risk:** replacing `9999` with the registered coin type changes every derived
+- **Migration risk:** replacing `9998` with the registered coin type changes every derived
   address. No production funds may be held under the placeholder. This is acceptable only
   because the work is an unaudited prototype.
 - **Wallet interoperability:** no current ASI wallet can import a seed and see the same

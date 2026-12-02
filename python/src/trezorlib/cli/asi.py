@@ -25,7 +25,7 @@ from . import with_session
 if TYPE_CHECKING:
     from ..transport.session import Session
 
-PATH_HELP = "BIP-32 path to key, e.g. m/44h/9999h/0h/0/0 (placeholder coin type)"
+PATH_HELP = "BIP-32 path to key, e.g. m/44h/9998h/0h/0/0 (placeholder coin type)"
 
 
 @click.group(name="asi")
