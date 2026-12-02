@@ -15,17 +15,17 @@ cryptographic primitives, leaf formats, and Evolu schemas from Day 1.
 
 ```mermaid
 flowchart LR
-    subgraph Suite["Trezor Suite (Single Active Host)"]
-        UI["Suite UI (H6 MVP)<br/>Labels, policy backup opt-in,<br/>queue flush & manual recovery"]
-        Connect["Connect (H1 Internal)<br/>Device session &<br/>native wardd calls"]
-        wardd["wardd (H2, H3, H5 MVP)<br/>WARD Evolu store, keyless trie,<br/>linear chain & batch proofs"]
-        SyncClient["Suite Sync Client (H7)<br/>Delegated key &<br/>WARD owner funding"]
+    subgraph Suite["Trezor Suite"]
+        UI["Suite UI"]
+        Connect["Connect"]
+        wardd["wardd"]
+        SyncClient["Suite Sync client"]
     end
 
-    Trezor["Trezor Firmware (Single Active Device)<br/>Keys (F2/F3), Merkle proofs (F4),<br/>K_auth chain (F5), durable head (F6.1),<br/>offline queue & F8 migration (F7/F8/F10)"]
+    Trezor["Trezor"]
 
-    subgraph Cloud["Suite Sync Cloud (No WARD Manager)"]
-        Relay[("Evolu Relay<br/>Encrypted off-site backup")]
+    subgraph Cloud["Suite Sync cloud"]
+        Relay[("Evolu relay")]
         QM["Quota Manager"]
     end
 
@@ -39,6 +39,18 @@ flowchart LR
     linkStyle 0,1,2,3,4 stroke-width:3px
 
 ```
+
+### Components
+
+| Component | Tasks | Role in the MVP |
+| ----- | ----- | ----- |
+| **Suite UI** | `H6` | Labels, policy backup opt-in, queue flush and manual recovery. |
+| **Connect** | `H1` (internal) | The device session, and native calls into `wardd`. |
+| **`wardd`** | `H2`, `H3`, `H5` | The WARD Evolu store, the keyless trie, linear chain and batch proofs. Runs inside Suite, on the single active host. |
+| **Suite Sync client** | `H7` | The delegated key, and funding of the WARD owner. |
+| **Trezor** | `F2`–`F8`, `F10` | Keys (`F2`, `F3`), Merkle proofs (`F4`), the `K_auth` chain (`F5`), the durable head (`F6.1`), the offline queue and `F8` migration (`F7`, `F8`, `F10`). The single active device. |
+| **Evolu relay** | — | Encrypted off-site backup; an existing Suite Sync service. |
+| **Quota Manager** | — | Admits the WARD owner once it is funded; an existing Suite Sync service. Suite Sync runs without a WARD Manager. |
 
 ### Core Capabilities Included in MVP
 
