@@ -8,8 +8,8 @@ reproduced by [`asi/conformance`](../conformance/README.md).
 
 Pinned source: `f1r3node-rust@ffa56387df1980434d0cd1f7576ca8e366de1881`
 (branch `dev`, `v0.4.46-canary.5970-40-gffa56387d`, 2026-12-02; reference branch chosen by the operator). It is `master@25d76c9` plus 40 commits; none of them change a cited file except one added line in `node/src/rust/web/shared_handlers.rs` (`MixedJoinBindKinds` → `rholang_bad_term`). Vectors are byte-identical on both.
-Public testnet build string: `0.4.46-testnet.20261127-7d3455afe56d`; that commit is **not** in
-the local clone, so the exact testnet revision is **UNVERIFIED** (see issue in the fork).
+Public testnet build string: `0.4.46-testnet.20261127-7d3455afe56d` =
+`f1r3node-rust@7d3455afe56dfbd9fcbcd3b272379b6f40134043`, compared with the pin in §8.1.
 
 ## 1. Keys, curve and signatures
 
@@ -175,7 +175,7 @@ Vectors reproduced by the harness (`common/tests/fixtures/asi/vectors.json`):
 | node test vector, 65 × `0x11` | `1111pdZDG4MZ3eBfaipaD22VXmbFY6PW9ZdGDWdEcXZz4gGxTxgn9` |
 | node test vector, 65 × `0x22` | `11112CXAkc8pV2AMHUSgHGbFkqovgyY9SRja4ZLSpRC9q7qYZx5SVc` |
 | `m/44'/9999'/0'/0/0` (test mnemonic) | `11117hJwnEmaYPAHDSLQXvkVQWFLa52DTtuv1UtJErRk5EYamVTJt` |
-| `m/44'/9999'/0'/0/1` (test mnemonic) | `11112wi2D2bNkqXJh1ZF2ixrhBrs79PwGnywTja9gf3SjjQPYkhuas` |
+| `m/44'/9999'/0'/0/1` (test mnemonic; the firmware forbids this path in strict mode) | `11112wi2D2bNkqXJh1ZF2ixrhBrs79PwGnywTja9gf3SjjQPYkhuas` |
 
 The first three match `f1r3node-rust@ffa5638:casper/src/test/resources/VaultAddressTest.rho`
 exactly.
@@ -196,6 +196,9 @@ exactly.
 - Shard mismatch is an admission failure ("shard ID mismatch") reported as `illegal_argument`
   with HTTP 400: `node/src/rust/web/shared_handlers.rs:711`. The shard string is signed, so
   cross-shard replay requires reproducing a valid signature over a different `shardId`.
+  `root` is the node's default `shard-name` (`node/src/main/resources/defaults.conf:315`), so a
+  shard ID does not identify a network: two networks that both keep the default accept each
+  other's deploys if heights overlap (see the threat model, §5).
 - Unforgeable names created by a deploy are seeded from
   `protobuf(deployer, timestamp, validAfterBlockNumber)`; zero-valued fields are omitted by
   proto3: `models/src/rust/deploy_seed.rs:8-25`. This is why equal `(deployer, timestamp,
@@ -264,6 +267,9 @@ The exact text, with `{FROM}`, `{TO}` and `{AMOUNT}` as the only substitutions, 
   219,827 for the refused `0`. A refused transfer still charges phlo and does not fail the deploy
   (`is_failed = false`), so the device cannot tell the user a transfer "succeeded" from deploy
   inclusion alone. These costs are far below the testnet `maxPhloLimit` of 20,000,000.
+  Same test on the testnet's node commit `7d3455afe56d` (2026-12-02, `ASI_NODE_REV=...
+  asi/scripts/node-template-check.sh`): passes, costs 416,702 / 218,756 / 219,825 (2 phlo less
+  each; cause not investigated).
 
 ### 6.2 HTTP deploy body
 
@@ -285,8 +291,10 @@ The node also accepts `sigAlgorithm` `"secp256k1:eth"` (alias `"secp256k1-eth"`)
 (`crypto/src/rust/signatures/signed.rs:101-108,122-126`). That is the Ethereum
 personal-message domain. This fork never emits it: the firmware signs only `"secp256k1"`
 (Blake2b-256 domain). A key that also signs Ethereum personal messages could have those
-signatures accepted as ASI deploys under `secp256k1:eth`; the dedicated coin type keeps ASI keys
-apart from Ethereum app keys (see the threat model).
+signatures accepted as ASI deploys under `secp256k1:eth`. The dedicated coin type keeps ASI keys
+apart from Ethereum app keys only under strict safety checks: under Prompt, the Ethereum app
+accepts `m/44'/9999'/...` after a path warning, and `EthereumSignMessage` over a
+`DeployDataProto` there yields a valid `secp256k1:eth` deploy (see the threat model).
 
 ## 7. Derivation path and SLIP-44
 
@@ -299,7 +307,7 @@ apart from Ethereum app keys (see the threat model).
   (`slip-0044.md`, checked by searching the full table).
 - No registered coin type exists, so this fork uses **placeholder `9999`**, clearly marked
   unregistered, until a value is assigned. It must never be coin type 60. The path is
-  `m/44'/9999'/account'/0/index`; see `asi/docs/adr/0001-key-path-and-signing.md`. Replace the
+  `m/44'/9999'/account'/0/0` (`change` and `index` fixed to 0); see `asi/docs/adr/0001-key-path-and-signing.md`. Replace the
   value before any production use; see the SLIP-44 tracking issue in the fork.
 
 ## 8. Networks
@@ -323,8 +331,19 @@ apart from Ethereum app keys (see the threat model).
 | `isReady` / `isReadOnly` | `true` / `true` |
 | `latestBlockNumber` | `49627` (point-in-time) |
 
+**Testnet node vs the pinned source.** The build suffix `7d3455afe56d` is
+`F1R3FLY-io/f1r3node-rust@7d3455afe56dfbd9fcbcd3b272379b6f40134043` (2026-11-27, "fix(casper):
+integrate snapshot-retired-validator"). It is not an ancestor of the `dev` pin `ffa5638`.
+`git diff 7d3455afe56d ffa56387` shows no change under `models/` (DeployData, `DeployRequest`,
+deploy window) and, under `crypto/`, only `ed25519.rs` and `Cargo.toml`; secp256k1 signing,
+Blake2b and the deploy protobuf are identical. The Rholang normalizer differs: `dev` adds the
+`MixedJoinBindKinds` rejection (`p_input_normalizer.rs`) and let/join changes; the testnet
+build lacks them. The transfer template uses only linear `<-` binds, so the rejection does not
+apply. The runtime template check at the testnet commit is in §6.1.
+
 Endpoints (operator-supplied network notes, 2026-12-02; the notes give the shard as `root`, matching
-`/api/status`). The firmware allowlist maps shard `root` to the display name "ASI Testnet":
+`/api/status`). The firmware allowlists shard `root` and displays it as "ASI shard root"; it does not name
+the network, since `root` is the node's default shard name:
 
 - Read API: `https://rpc.testnet.asichain.io`
 - Write API: `https://rpc.testnet.asichain.io/validator`
@@ -356,8 +375,8 @@ DevNet reachability, shard, token and limits are **UNVERIFIED**.
 
 ## 9. Open questions
 
-1. Exact revision of the public testnet node (`7d3455afe56d` unavailable). Which pinned-code
-   differences matter for signature/admission behavior?
+1. ~~Exact revision of the public testnet node.~~ Resolved 2026-12-02: `7d3455afe56d` is
+   fetchable by full SHA; signing, serialization and admission code match the pin (§8.1).
 2. Does any other ASI component use a different derivation path at runtime (the SDK uses 60)?
 3. How should the placeholder coin type be replaced once SLIP-44 assigns one, and is migration
    of derived accounts required?
@@ -366,3 +385,5 @@ DevNet reachability, shard, token and limits are **UNVERIFIED**.
 5. A phlo price below the node minimum is an admission failure reported as `illegal_argument`
    (`f1r3node-rust@ffa5638:node/src/rust/web/shared_handlers.rs:711`). Whether testnet enforces
    exactly the reported `minPhloPrice` is **UNVERIFIED** until a testnet submission.
+6. `root` is the node's default shard name, so the shard ID does not identify the testnet (§5).
+   Before any mainnet: per-network key separation or a network-specific shard name.

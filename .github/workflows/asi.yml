@@ -1,0 +1,167 @@
+name: ASI
+
+# Fork-only workflow for the ASI Chain app (see asi/README.md). Deterministic
+# jobs run on every push/PR to the ASI branches; the public-testnet E2E runs
+# only on manual dispatch and is never a required check.
+
+on:
+  push:
+    branches:
+      - asi-chain
+      - 'asi/**'
+  pull_request:
+    branches:
+      - asi-chain
+  workflow_dispatch:
+    inputs:
+      testnet_e2e:
+        description: 'Run the public testnet E2E (needs ASI_TESTNET_MNEMONIC secret)'
+        type: boolean
+        default: false
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  SDL_VIDEODRIVER: dummy
+
+jobs:
+  emulator:
+    name: Emulator tests (${{ matrix.model }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        # Retail Core models in core/embed/xtask/src/model.rs (ADR-0001).
+        model: [T2T1, T2B1, T3B1, T3T1, T3W1]
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd  # actions/checkout@v6.0.2
+        with:
+          submodules: recursive
+      - uses: ./.github/actions/environment
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # actions/cache@v6.1.0
+        with:
+          path: |
+            ~/.cache/uv
+            ~/.cargo/registry
+            ~/.cargo/git
+            core/embed/target
+          key: asi-emu-${{ matrix.model }}-${{ hashFiles('uv.lock', 'core/embed/Cargo.lock', 'rust-toolchain*') }}
+          restore-keys: asi-emu-${{ matrix.model }}-
+      - name: Build debuglink emulator (non-frozen)
+        run: $UV_RUN xtask build firmware --emulator -m ${{ matrix.model }} -p test-live
+      - name: Start Tropic model
+        if: matrix.model == 'T3W1'
+        run: |
+          $NIX_RUN bash -c "uv run model_server tcp -c tests/tropic_model/firmware_config/current.yml > tests/trezor-tropic-model.log 2>&1 &"
+          sleep 10
+      - name: Firmware unit tests
+        run: mkdir -p /tmp/asi-unit && TREZOR_PROFILE_DIR=/tmp/asi-unit $UV_RUN make -C core test TESTOPTS=test_apps.asi.helpers.py
+      - name: Stop Tropic model
+        if: matrix.model == 'T3W1'
+        run: pkill -f "model_server tcp" || true
+      - name: Device tests with UI fixtures
+        run: >
+          ASI_CONFORMANCE_OUT=${{ github.workspace }}/asi/emulator-requests.jsonl
+          $UV_RUN ./core/emu.py -h -t -P 30000 -q -c
+          pytest tests/device_tests/asi --ui=test -q --durations 10
+      - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f  # actions/upload-artifact@v7.0.0
+        if: always()
+        with:
+          name: asi-emulator-requests-${{ matrix.model }}
+          path: asi/emulator-requests.jsonl
+          retention-days: 7
+      - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f  # actions/upload-artifact@v7.0.0
+        if: failure()
+        with:
+          name: asi-ui-report-${{ matrix.model }}
+          path: |
+            tests/ui_tests/reports/
+            tests/trezor*.log
+          retention-days: 7
+
+  conformance:
+    name: Node conformance (harness + emulator signatures)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    needs: emulator
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd  # actions/checkout@v6.0.2
+      - uses: ./.github/actions/environment
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # actions/cache@v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ${{ github.workspace }}/../.asi-conformance-target
+          key: asi-conformance-${{ hashFiles('asi/conformance/Cargo.lock') }}
+          restore-keys: asi-conformance-
+      - name: Vectors are reproducible from the pinned node
+        run: |
+          $NIX_RUN bash -c "cd asi/conformance && cargo run -q -- --write"
+          git diff --exit-code common/tests/fixtures/asi/
+          python3 asi/scripts/gen-unit-vectors.py --check
+      - uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3  # actions/download-artifact@v8.0.0
+        with:
+          pattern: asi-emulator-requests-*
+          path: emulator
+      - name: Node verifies every emulator signature
+        run: |
+          shopt -s nullglob
+          files=(emulator/*/emulator-requests.jsonl)
+          test ${#files[@]} -eq 5 || { echo "expected 5 request files, got ${#files[@]}"; exit 1; }
+          for f in "${files[@]}"; do
+            echo "== $f"
+            python3 asi/scripts/verify-input.py "$f" "$f.json"
+            $NIX_RUN bash -c "cd asi/conformance && cargo run -q -- verify '${{ github.workspace }}/$f.json'"
+          done
+
+  node-template:
+    name: Transfer template on node runtime
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd  # actions/checkout@v6.0.2
+      - uses: ./.github/actions/environment
+      - name: Clone pinned f1r3node-rust
+        run: |
+          git clone --filter=blob:none https://github.com/F1R3FLY-io/f1r3node-rust "${{ github.workspace }}/../f1r3node-rust"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # actions/cache@v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ${{ runner.temp }}/asi-node-target
+          key: asi-node-template-${{ hashFiles('asi/scripts/node-template-check.sh') }}
+          restore-keys: asi-node-template-
+      - name: Run template on the node's genesis, blocks and runtime
+        run: ASI_NODE_WORKTREE=${{ runner.temp }}/asi-node-template-check ASI_NODE_TARGET=${{ runner.temp }}/asi-node-target $NIX_RUN asi/scripts/node-template-check.sh
+
+  testnet-e2e:
+    name: Public testnet E2E (manual)
+    if: github.event_name == 'workflow_dispatch' && inputs.testnet_e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd  # actions/checkout@v6.0.2
+        with:
+          submodules: recursive
+      - uses: ./.github/actions/environment
+      - name: Build debuglink emulator
+        run: $UV_RUN xtask build firmware --emulator -m T2T1 -p test-live
+      - name: Testnet E2E
+        env:
+          ASI_TESTNET_MNEMONIC: ${{ secrets.ASI_TESTNET_MNEMONIC }}
+        run: $UV_RUN asi/scripts/testnet-e2e
+      - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f  # actions/upload-artifact@v7.0.0
+        if: always()
+        with:
+          name: asi-testnet-log
+          path: asi/docs/testnet-log.md
+          if-no-files-found: ignore
+          retention-days: 30

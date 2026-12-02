@@ -9,14 +9,13 @@ async def confirm_unknown_shard(shard_id: str) -> None:
     # so the user can compare it with the network they intend to use.
     await show_warning(
         "asi_unknown_shard",
-        f"{TR.words__unknown} {TR.words__network}",
-        subheader=shard_id,
+        f"{TR.words__unknown} {TR.words__network}: {shard_id}",
         br_code=ButtonRequestType.Warning,
     )
 
 
 async def confirm_transfer(
-    network: str,
+    shard_id: str,
     sender: str,
     recipient: str,
     amount: int,
@@ -32,7 +31,7 @@ async def confirm_transfer(
         "asi_network_sender",
         TR.words__network,
         (
-            (TR.words__network, network, False),
+            (TR.words__network, f"ASI shard {shard_id}", False),
             (TR.send__send_from, sender, True),
         ),
         br_code=ButtonRequestType.SignTx,
@@ -42,5 +41,5 @@ async def confirm_transfer(
         format_asi_amount(amount + max_fee),
         format_asi_amount(max_fee),
         fee_label=TR.send__maximum_fee,
-        account_items=((TR.address_details__derivation_path, path, True),),
+        account_items=[(TR.address_details__derivation_path, path, True)],
     )

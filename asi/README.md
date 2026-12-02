@@ -1,6 +1,7 @@
 # ASI Chain support for Trezor firmware — work area
 
-Status: **Phase A (protocol research, vectors, conformance harness) done; Phase B (firmware) not started.
+Status: **Phase A done; Phase B (firmware app, host library/CLI, tests on every Core model
+emulator) done; CI workflow added; testnet E2E written but not run (no operator mnemonic yet).
 Unaudited prototype — nothing here is production ready.**
 
 This directory holds everything that would not belong in an upstream Trezor pull request:
@@ -20,14 +21,15 @@ changes live in the normal upstream locations and are tracked on the `asi-chain`
 | `asi-alliance/asi-chain-wallet-cli` | `cd5d37ce651119c39de58e910db538729948e270` (2026-07-24) | secondary reference |
 
 The pinned node revision is a development build. The public testnet reports build
-`0.4.46-testnet.20261127-7d3455afe56d`, whose source is not available, so the testnet revision is
-**UNVERIFIED** ([fork issue #1](https://github.com/a-k-l-sdao/trezor-firmware/issues/1)).
+`0.4.46-testnet.20261127-7d3455afe56d` = `f1r3node-rust@7d3455afe56dfbd9fcbcd3b272379b6f40134043`;
+its signing, serialization and admission code match the pin (`docs/protocol.md` §8.1).
 
 ## What exists so far
 
 - Fork of `trezor/trezor-firmware` with `origin` → fork and `upstream` → Trezor; `gh` defaults to
-  the fork. Tracking issues: [#1 testnet revision](https://github.com/a-k-l-sdao/trezor-firmware/issues/1),
-  [#2 SLIP-44 placeholder](https://github.com/a-k-l-sdao/trezor-firmware/issues/2).
+  the fork. Tracking issues: [#1 testnet revision (closed)](https://github.com/a-k-l-sdao/trezor-firmware/issues/1),
+  [#2 SLIP-44 placeholder](https://github.com/a-k-l-sdao/trezor-firmware/issues/2),
+  [#3 testnet E2E blocker](https://github.com/a-k-l-sdao/trezor-firmware/issues/3).
 - [`docs/protocol.md`](docs/protocol.md): verified protocol findings with citations.
 - [`docs/adr/0001-key-path-and-signing.md`](docs/adr/0001-key-path-and-signing.md) and
   [`docs/adr/0002-upstream-path.md`](docs/adr/0002-upstream-path.md).
@@ -38,19 +40,59 @@ The pinned node revision is a development build. The public testnet reports buil
 - [`scripts/node-template-check.sh`](scripts/node-template-check.sh): runs the transfer template
   through the node's genesis, block creation and runtime on the pinned revision.
 
+- Firmware app `core/src/apps/asi/` (messages 9300–9305 in `common/protob/messages-asi.proto`):
+  `AsiGetPublicKey`, `AsiGetAddress`, `AsiSignTransfer`. The device builds the transfer term from
+  `ASI_TRANSFER_TEMPLATE_V1`, serializes `DeployDataProto`, hashes with Blake2b-256 and signs
+  (secp256k1, DER, low-S). Path `m/44'/9999'/account'/0/0` (placeholder coin type).
+- `trezorlib.asi` and `trezorctl asi get-address | get-public-key | sign-transfer`.
+- Tests: firmware unit tests (`core/tests/test_apps.asi.helpers.py`, deploy table generated from
+  `vectors.json` by `scripts/gen-unit-vectors.py`), device tests (`tests/device_tests/asi/`),
+  node-side verification of every emulator-signed body (`scripts/emulator-conformance.sh`).
+- [`docs/threat-model.md`](docs/threat-model.md), [`docs/physical-testing.md`](docs/physical-testing.md).
+- CI: [`.github/workflows/asi.yml`](../.github/workflows/asi.yml) (model matrix, conformance,
+  node runtime, manual testnet E2E).
+- [`scripts/testnet-e2e`](scripts/testnet-e2e): public testnet E2E (needs `ASI_TESTNET_MNEMONIC`).
+
 ## Reproduce
+
+All firmware commands run in upstream's Nix shell; `scripts/nix-docker.sh '<cmd>'` provides it
+through Docker when Nix is not installed.
 
 ```sh
 cd asi/conformance && cargo run -q -- --write     # regenerate vectors (must produce no diff)
 cargo run -q -- verify <deploy-requests.json>     # node verification of signed deploy bodies
-asi/scripts/node-template-check.sh                # template runtime check (long first build)
+asi/scripts/gen-unit-vectors.py --check           # unit-test table matches vectors.json
+asi/scripts/node-template-check.sh                # template on node runtime (ASI_NODE_REV to override)
+asi/scripts/test-models.sh [MODEL...]             # build emulator, unit + device tests per model
+asi/scripts/emulator-conformance.sh               # node verifies emulator-signed bodies
+ASI_TESTNET_MNEMONIC=... asi/scripts/testnet-e2e  # public testnet (operator key only)
 ```
+
+## Test results
+
+Emulator runs on 2026-12-02 (`asi/scripts/test-models.sh`, debuglink `test-live` builds):
+
+| Model | Firmware unit tests | Device tests | UI fixtures |
+| --- | --- | --- | --- |
+| T2T1 | 12 passed | 59 passed | recorded, then `--ui=test` passed |
+| T2B1 | 12 passed | 59 passed | recorded, then `--ui=test` passed |
+| T3B1 | 12 passed | 59 passed | recorded, then `--ui=test` passed |
+| T3T1 | 12 passed | 59 passed | recorded |
+| T3W1 | 12 passed | 59 passed | recorded |
+
+Node-side checks:
+- `asi-conformance verify` on the 17 emulator-signed bodies (T3B1 build) and their 51 tampered copies
+  (`scripts/verify-input.py`): 68/68 as expected.
+- `scripts/node-template-check.sh`: passes on the `dev` pin and on the testnet commit `7d3455afe56d`.
+
+Known limitation: the label "ASI shard" is hard-coded English (no translation key exists).
 
 ## Not done yet
 
-- Firmware app, protobuf messages, `trezorlib`/`trezorctl`, unit and device tests (Phase B).
-- Firmware build environment (`nix-shell` + `uv`, submodules) and emulator builds.
-- Threat model, physical-testing guide, CI workflow, testnet E2E.
+- Testnet E2E: blocked on an operator-supplied `ASI_TESTNET_MNEMONIC` (task §7 allows no other key;
+  [fork issue #3](https://github.com/a-k-l-sdao/trezor-firmware/issues/3)).
+- Upstream workflows are not disabled on the fork: they register only after Actions runs.
+- Phase C (optional).
 
 ## Local layout (outside the repo)
 
@@ -69,7 +111,8 @@ asi/scripts/node-template-check.sh                # template runtime check (long
 
 ## Next steps
 
-1. Set up the firmware toolchain and build the `T2T1` emulator; run an existing app's device tests.
-2. Phase B on `T2T1`: protobuf + `make gen`, `core/src/apps/asi/`, `trezorlib`/`trezorctl`, unit
-   and device tests driven by `vectors.json`, emulator output checked with `asi-conformance verify`.
-3. Extend to every Core model; threat model; physical-testing guide; CI; testnet E2E.
+1. Operator: set `ASI_TESTNET_MNEMONIC` (locally, or as a fork secret for the manual workflow),
+   fund the printed address from the faucet, run `asi/scripts/testnet-e2e`.
+2. Decide on per-network key separation before any non-testnet `root` shard exists
+   (`docs/threat-model.md` §5).
+3. Replace coin type 9999 once SLIP-44 assigns one (fork issue #2).

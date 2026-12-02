@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Public ASI testnet E2E (task §7). Needs ASI_TESTNET_MNEMONIC (operator-supplied,
+# never the public test mnemonic) and a built debuglink emulator:
+#   uv run xtask build firmware --emulator -m T2T1 -p test-live
+# Starts the emulator, runs asi/scripts/testnet_e2e.py, stops the emulator.
+# Exit codes: 0 finalized, 1 failed, 2 not configured, 3 funding needed.
+set -euo pipefail
+REPO_ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+cd "$REPO_ROOT"
+if [ -z "${ASI_TESTNET_MNEMONIC:-}" ]; then
+    echo "ASI_TESTNET_MNEMONIC is not set" >&2
+    exit 2
+fi
+
+PORT=${TREZOR_UDP_PORT:-31324}
+export TREZOR_UDP_PORT=$PORT
+# emu.py runs core/build/artifacts/latest/firmware-emu (the last emulator built).
+exec ./core/emu.py -h -t -q -P "$PORT" -c python3 asi/scripts/testnet_e2e.py

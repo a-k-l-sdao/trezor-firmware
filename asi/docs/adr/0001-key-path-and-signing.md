@@ -26,8 +26,9 @@ Three constraints shape this ADR:
 ### 1. Coin type and path
 
 - Use a **clearly labelled placeholder coin type, `9999`**, until SLIP-44 assigns one.
-  The constant is `ASI_COIN_TYPE_PLACEHOLDER` and every UI/test string that shows a path marks
-  it as unregistered.
+  The constant is `SLIP44_ID` in `core/src/apps/asi/__init__.py`, with a comment marking it as
+  unregistered. The device shows the plain path `m/44'/9999'/...`; the docs, CLI help and
+  changelog mark the coin type as an unregistered placeholder.
 - Fixed path: **`m/44'/9999'/account'/0/0`**. The host chooses `account` (bounded); `change`
   and `index` are fixed to `0`. Any other shape is rejected before derivation. Under
   `safety_checks = Prompt`, a non-standard path may be shown with an explicit

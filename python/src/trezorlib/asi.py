@@ -21,8 +21,8 @@ only sends structured fields and receives the exact deploy that was signed.
 Amounts are Python ``int`` in base units (18 decimals); never use floats.
 """
 
+import re
 import time
-from decimal import Decimal, InvalidOperation
 from typing import TYPE_CHECKING, Any, Optional
 
 from . import messages
@@ -50,14 +50,13 @@ def uint_to_bytes(value: int) -> bytes:
 
 def parse_asi_amount(text: str) -> int:
     """Parses "1.5" (ASI) into base units, exactly. Rejects excess precision."""
-    try:
-        value = Decimal(text)
-    except InvalidOperation as e:
-        raise ValueError(f"invalid amount: {text}") from e
-    base = value.scaleb(DECIMALS)
-    if base != base.to_integral_value() or base < 0:
+    text = text.strip()
+    if not re.fullmatch(r"[0-9]+(\.[0-9]*)?|\.[0-9]+", text):
+        raise ValueError(f"invalid amount (digits and one '.' only): {text}")
+    whole, _, frac = text.partition(".")
+    if len(frac) > DECIMALS:
         raise ValueError(f"amount has more than {DECIMALS} decimals: {text}")
-    return int(base)
+    return int(whole or "0") * 10**DECIMALS + int(frac.ljust(DECIMALS, "0"))
 
 
 def get_public_key(
@@ -94,9 +93,9 @@ def sign_transfer(
     amount: int,
     phlo_price: int,
     phlo_limit: int,
+    valid_after_block_number: int,
     shard_id: str = TESTNET_SHARD_ID,
     timestamp: Optional[int] = None,
-    valid_after_block_number: int = 0,
     expiration_timestamp: Optional[int] = None,
     chunkify: bool = False,
 ) -> messages.AsiSignedDeploy:

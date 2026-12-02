@@ -28,8 +28,8 @@ async def sign_transfer(msg: AsiSignTransfer, keychain: Keychain) -> AsiSignedDe
 
     # Validate every field before any UI is shown.
     helpers.validate_shard_id(msg.shard_id)
-    network_name = helpers.NETWORKS.get(msg.shard_id)
-    if network_name is None and safety_checks.is_strict():
+    known_shard = msg.shard_id in helpers.KNOWN_SHARDS
+    if not known_shard and safety_checks.is_strict():
         raise DataError("Unknown shard ID")
 
     helpers.validate_address(msg.to)
@@ -61,10 +61,10 @@ async def sign_transfer(msg: AsiSignTransfer, keychain: Keychain) -> AsiSignedDe
     )
     digest = helpers.deploy_digest(serialized)
 
-    if network_name is None:
+    if not known_shard:
         await layout.confirm_unknown_shard(msg.shard_id)
     await layout.confirm_transfer(
-        network_name or msg.shard_id,
+        msg.shard_id,
         sender,
         msg.to,
         amount,

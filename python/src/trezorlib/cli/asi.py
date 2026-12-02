@@ -65,7 +65,12 @@ def get_public_key(session: "Session", address: str, show_display: bool) -> str:
 @click.option("--phlo-limit", type=int, required=True)
 @click.option("--shard-id", default=asi.TESTNET_SHARD_ID)
 @click.option("--timestamp", type=int, help="Milliseconds; default: now")
-@click.option("--valid-after", type=int, default=0, help="validAfterBlockNumber")
+@click.option(
+    "--valid-after",
+    type=int,
+    required=True,
+    help="validAfterBlockNumber; use the node's current block height (GET /api/status)",
+)
 @click.option("--expiration", type=int, help="Expiration timestamp in milliseconds")
 @click.option("-C", "--chunkify", is_flag=True)
 @with_session

@@ -72,6 +72,11 @@ SIGNABLE = [
 
 @pytest.mark.parametrize("vector", SIGNABLE, ids=lambda v: v["name"])
 def test_sign_transfer_matches_node(session: Session, vector: dict):
+    if vector["shard_id"] != "root":
+        # Shards outside the allowlist are signable only after a warning.
+        device.apply_settings(
+            session, safety_checks=messages.SafetyCheckLevel.PromptTemporarily
+        )
     signed = _sign(
         session,
         amount=_amount(vector),
@@ -171,9 +176,12 @@ def test_unknown_shard_with_prompt_shows_raw_shard(session: Session):
             phlo_limit=20_000_000,
             shard_id="custom-shard",
             timestamp=1_767_225_600_000,
+            valid_after_block_number=0,
         )
     assert signed.shard_id == "custom-shard"
-    assert any("custom-shard" in text for text in seen)
+    # The warning page itself (not only the network row) shows the raw shard ID.
+    assert any("custom-shard" in t and "ASI shard" not in t for t in seen)
+    assert any("ASI shard custom-shard" in t for t in seen)
 
 
 def test_sign_transfer_cancel(session: Session):
@@ -191,6 +199,7 @@ def test_sign_transfer_cancel(session: Session):
             phlo_price=10**11,
             phlo_limit=20_000_000,
             timestamp=1_767_225_600_000,
+            valid_after_block_number=0,
         )
 
 

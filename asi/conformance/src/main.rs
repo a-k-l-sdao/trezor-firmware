@@ -38,7 +38,7 @@ const ASI_COIN_TYPE: u32 = 9999;
 const TEST_MNEMONIC: &str = "all all all all all all all all all all all all";
 
 /// Public testnet shard ID (live `/api/status` and operator network notes,
-/// 2026-12-02). The firmware allowlist displays it as "ASI Testnet".
+/// 2026-12-02). The firmware allowlists it and displays "ASI shard root".
 const TESTNET_SHARD_ID: &str = "root";
 const TESTNET_MIN_PHLO_PRICE: u64 = 100_000_000_000;
 const TESTNET_MAX_PHLO_LIMIT: i64 = 20_000_000;
@@ -516,6 +516,66 @@ fn deploy_vectors() -> Vec<DeployVector> {
     });
     let index = out.len() - 1;
     fill_signed_fields_with(&mut out[index], &private_key, 49_000, Some(1_767_225_900_000));
+
+    // Encoding edges: omitted field 3, 9-byte varints, field 10 without 13, and
+    // a non-default shard string.
+    let encoding_cases: [(&str, i64, i64, Option<i64>, &str, &str); 4] = [
+        ("timestamp-zero", 0, 0, None, TESTNET_SHARD_ID, "timestamp 0 omits field 3"),
+        (
+            "int64-max-fields",
+            i64::MAX - 1,
+            i64::MAX,
+            Some(i64::MAX),
+            TESTNET_SHARD_ID,
+            "timestamp, validAfterBlockNumber and expiration use 9-byte varints",
+        ),
+        (
+            "valid-after-no-expiration",
+            1_767_225_600_000,
+            49_627,
+            None,
+            TESTNET_SHARD_ID,
+            "field 10 present, field 13 absent",
+        ),
+        (
+            "shard-custom",
+            1_767_225_600_000,
+            0,
+            None,
+            "custom-shard",
+            "shard string other than root (firmware needs safety checks = prompt)",
+        ),
+    ];
+    for (name, timestamp, valid_after, expiration, shard, note) in encoding_cases {
+        out.push(DeployVector {
+            name: name.to_string(),
+            term: transfer_term(&from_address, &to_address, &BigInt::from(1)),
+            timestamp,
+            phlo_price: TESTNET_MIN_PHLO_PRICE.to_string(),
+            phlo_limit: TESTNET_MAX_PHLO_LIMIT,
+            valid_after_block_number: 0,
+            shard_id: shard.to_string(),
+            expiration_timestamp: None,
+            total_phlo_charge: (BigInt::from(TESTNET_MIN_PHLO_PRICE)
+                * BigInt::from(TESTNET_MAX_PHLO_LIMIT))
+            .to_string(),
+            deploy_amount_validation: Validation::from_data(
+                BigInt::from(TESTNET_MIN_PHLO_PRICE),
+                TESTNET_MAX_PHLO_LIMIT,
+            ),
+            serialized_hex: String::new(),
+            digest_hex: String::new(),
+            public_key_hex: hex::encode(&public_key),
+            signature_der_hex: String::new(),
+            deploy_id_hex: String::new(),
+            term_parses_with_node_parser: false,
+            signature_verified_by_node_code: false,
+            http_request: serde_json::Value::Null,
+            note: note.to_string(),
+        });
+        let index = out.len() - 1;
+        fill_signed_fields_with(&mut out[index], &private_key, valid_after, expiration);
+    }
 
     out
 }

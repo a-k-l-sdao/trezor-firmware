@@ -24,6 +24,7 @@ from trezorlib.exceptions import Cancelled, TrezorFailure
 from trezorlib.tools import parse_path
 
 from ...common import COMMON_FIXTURES_DIR
+from ...input_flows import InputFlowConfirmAllWarnings
 
 pytestmark = [pytest.mark.altcoin, pytest.mark.asi, pytest.mark.models("core")]
 
@@ -88,6 +89,8 @@ def test_nonstandard_path_with_prompt_shows_warning(session: Session):
         v for v in VECTORS["addresses"] if v["derivation_path"] == "m/44'/9999'/0'/0/1"
     )
     with session.test_ctx as client:
+        # On delizia/eckhart the warning's default action is cancel.
+        client.set_input_flow(InputFlowConfirmAllWarnings(client).get())
         client.set_expected_responses(
             [
                 messages.ButtonRequest(
