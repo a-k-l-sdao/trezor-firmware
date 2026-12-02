@@ -1,16 +1,20 @@
 # ASI Chain protocol findings
 
-Status: **partial, session 1**. This file only contains claims checked against source. Every
-claim cites `repo@commit:path:line`. Anything not yet checked is marked **UNVERIFIED**.
+Status: **Phase A, session 2**. This file only contains claims checked against source or a
+live endpoint. Every source claim cites `repo@commit:path:line`. Anything not yet checked is
+marked **UNVERIFIED**. Generated vectors live in
+[`common/tests/fixtures/asi/vectors.json`](../../common/tests/fixtures/asi/vectors.json) and are
+reproduced by [`asi/conformance`](../conformance/README.md).
 
-Pinned source: `f1r3node-rust@25d76c9045f6a2734850ea53cbbf9b3858f3f81f`
-(`v0.4.46-canary.5970`, default branch `master`, 2026-12-02).
-The revision running on public DevNet is **UNVERIFIED**.
+Pinned source: `f1r3node-rust@ffa56387df1980434d0cd1f7576ca8e366de1881`
+(branch `dev`, `v0.4.46-canary.5970-40-gffa56387d`, 2026-12-02; reference branch chosen by the operator). It is `master@25d76c9` plus 40 commits; none of them change a cited file except one added line in `node/src/rust/web/shared_handlers.rs` (`MixedJoinBindKinds` → `rholang_bad_term`). Vectors are byte-identical on both.
+Public testnet build string: `0.4.46-testnet.20261127-7d3455afe56d`; that commit is **not** in
+the local clone, so the exact testnet revision is **UNVERIFIED** (see issue in the fork).
 
 ## 1. Keys, curve and signatures
 
 - Curve is secp256k1. Public keys on the wire are **uncompressed, 65 bytes** (`0x04 || X || Y`).
-  The node rejects any other length. `f1r3node-rust@25d76c9:crypto/src/rust/public_key.rs:23-32`
+  The node rejects any other length. `f1r3node-rust@ffa5638:crypto/src/rust/public_key.rs:23-32`
   (`public key must be a 65-byte uncompressed secp256k1 key (0x04-prefixed)`), length constant
   `models/src/rust/validator.rs:7` (`LENGTH = 65`). Address derivation additionally requires
   exactly 65 bytes: `rholang/src/rust/interpreter/util/address_tools.rs:44-48`.
@@ -26,6 +30,20 @@ The revision running on public DevNet is **UNVERIFIED**.
   `crypto/src/rust/signatures/secp256k1.rs:245-268`.
 - `sig_length()` in the algorithm trait returns 32, but that is a hash-length parameter, not the
   DER signature length: `crypto/src/rust/signatures/secp256k1.rs:184`.
+- Signatures are deterministic (RFC 6979 through `k256`): the harness produces byte-identical
+  output across runs.
+
+The conformance harness self-test replays the vector recorded in the node's own test module
+(`crypto/src/rust/signatures/secp256k1.rs:653` onward):
+
+```
+sk        54d4e576251b6c7b95af0349a5a31e583e982edeb9856a59bde14f6be5a302b3
+pk        0418a6b57c4aeee6c7e19e3ea25aa5bae270eca8580ee5e59c28921df743e416a3
+          16c55ed10c63b99a7c2705de0e0d3c52ad7f06144b7f6ed97d3a63b871ced6ff
+digest    SHA-256("testing")
+signature 304402207de566f205c191ef2df7c982f9aa41ed5d5df6651692540a3114be81cd280b97
+          02203bcb8a9a30a0301c99a7f2826014652fc71e1369ddadcd5336c86c2533815f8c
+```
 
 ## 2. Deploy wire format
 
@@ -51,14 +69,15 @@ The revision running on public DevNet is **UNVERIFIED**.
   canonical decimal **string**: `docs/node/api-reference.md:100`.
 - `DeployData::total_phlo_charge = phloLimit * phloPrice` as arbitrary precision, and
   `validate_amounts` rejects negative `phloLimit` and a total above `2^256 - 1`:
-  `models/src/rust/casper/protocol/casper_message.rs:1480-1489`.
-- `phloPrice = 0` is representable: the Rust type allows zero `TokenAmount`
-  (`shared/src/rust/token_amount.rs:27-28`).
+  `models/src/rust/casper/protocol/casper_message.rs:1480-1490`.
+- `phloPrice = 0` is representable, and its 32 zero bytes are still emitted:
+  `shared/src/rust/token_amount.rs:29-45`, vector `phlo-price-zero` in the fixture.
 - `expirationTimestamp == 0` is decoded to `None` (no expiration):
   `models/src/rust/casper/protocol/casper_message.rs:1523-1528`.
 - Deploy identity is the signature: `DeployId { bytes sig = 1; }`
-  `models/src/main/protobuf/RhoTypes.proto:580-582`. The low-S rule exists specifically to make
-  a second valid signature for the same deploy impossible
+  `models/src/main/protobuf/RhoTypes.proto:580-582`; admission uses `deploy.sig.to_vec()` as
+  the ID, e.g. `casper/src/rust/engine/multi_parent_casper/block_admission.rs:54`. The low-S
+  rule exists specifically to make a second valid signature for the same deploy impossible
   (`crypto/src/rust/signatures/secp256k1.rs:220-224`). The stale comment "deploys are uniquely
   keyed by `user`, `timestamp`" above `DeployDataProto` still says otherwise
   (`models/src/main/protobuf/CasperMessage.proto:360-363`); the code and the low-S test win.
@@ -77,7 +96,7 @@ digest = Blake2b-256( protobuf_encode( DeployDataProto_without_deployer_sig_sigA
   `phlo_price` (32-byte wire form), `phlo_limit`, `valid_after_block_number`, `shard_id`,
   `expiration_timestamp` and `parameters`, and leaves `deployer`, `sig` and `sig_algorithm`
   empty through `..Default::default()`:
-  `models/src/rust/casper/protocol/casper_message.rs:1474-1477,1565-1584`.
+  `models/src/rust/casper/protocol/casper_message.rs:1474-1477,1565-1585`.
 - `signature_hash` uses `Blake2b256` for `"secp256k1"`:
   `crypto/src/rust/signatures/signed.rs:101-116`.
 - Verification recomputes the same digest from `DeployData` alone and verifies with `pk`:
@@ -91,29 +110,43 @@ digest = Blake2b-256( protobuf_encode( DeployDataProto_without_deployer_sig_sigA
   (read-only) deploys and deliberately fails normal verification:
   `crypto/src/rust/signatures/signed.rs:61-75`.
 
-### Conflict: existing ASI client signing code
+**Field order on the wire.** `prost` encodes fields in ascending tag order, so the digest
+preimage is `2, 3, 8, 10, 11, 13, 14*, 15`, where `*` marks a repeated field. Proto3 omits
+zero-valued scalar fields and empty strings/bytes, but `phloPrice` is `bytes` and is always
+written as 32 bytes, so tag 15 is always present. Confirmed by the fixture: `expiration-set`
+encodes `2,3,8,10,11,13,15`, while the default vectors encode `2,3,8,10,11,15`.
 
-`asi-alliance/asi-chain-client@4166a32:src/signing.rs:20-45` signs
-`Blake2b-256(data || timestamp.to_le_bytes())` over the term bytes, and
-`src/http_client.rs:326-355` passes `term.as_bytes()` plus the timestamp. This does **not**
-match the node's digest above (`blake2b256(protobuf(DeployData))`). That client also sends a
-64-byte public key without the `0x04` prefix (`src/http_client.rs:333-337`), while the node's
-verifier expects SEC1 33/65-byte input (`crypto/src/rust/signatures/secp256k1.rs:130`).
+### Resolved conflict: which ASI serializer is current
 
-Conclusion: **UNVERIFIED which code the DevNet accepts.** Possible explanations are that the
-client targets a different node generation, is stale, or the HTTP layer transforms the request
-elsewhere. This must be settled by Phase A against the pinned node's own verification code and,
-later, by a DevNet submission. Do not copy the client's digest construction into firmware.
+- `asi-chain-wallet-sdk@51ba7e0` signs the node's `DeployDataProto`. The Rust profile writes
+  tags `2,3,8,10,11,15` with `phloPrice` as 32 bytes
+  (`asi-chain-wallet-sdk@51ba7e0:src/services/Signer/index.ts:65-88`) and is selected for Rust
+  nodes (`.../src/domains/NodeApiAdapter/Rust/index.ts:51-56`). Its writer omits zero-valued
+  scalars and empty strings/bytes
+  (`.../src/domains/BinaryWriter/index.ts:29-59`), and `bigIntToBuffer` pads to 32 bytes
+  (`.../src/utils/codec/index.ts:92-98`).
+- `asi-alliance/asi-chain-client@4166a32` instead signs
+  `Blake2b-256(term_bytes || timestamp_le_bytes)`
+  (`asi-chain-client@4166a32:src/signing.rs:20-45`, call site `src/http_client.rs:326-355`) and
+  sends a 64-byte key without the `0x04` prefix (`src/http_client.rs:333-337`). That does not
+  match the node. **`asi-chain-client` is stale; do not copy its digest.**
+- The harness reproduces the node's digest and signature end-to-end
+  (`common/tests/fixtures/asi/vectors.json`, every `deploys[]` entry has
+  `signature_verified_by_node_code: true`), which settles the question against
+  `f1r3node-rust@ffa5638`.
+- `asi-chain-wallet-sdk` also has a legacy serializer that writes the deprecated `int64`
+  `phloPrice` at field 7 (`.../src/services/Signer/index.ts:20,50-63`). Field 7 is `reserved`
+  in the pinned proto and **must never be written**. The Rust profile does not use it.
 
 ## 4. Address derivation
 
-Source: `f1r3node-rust@25d76c9:rholang/src/rust/interpreter/util/vault_address.rs:14-20` and
+Source: `f1r3node-rust@ffa5638:rholang/src/rust/interpreter/util/vault_address.rs:14-20` and
 `.../address_tools.rs:11-76`.
 
 ```
 prefix   = hex("000000" + "00")            # 4 zero bytes (COIN_ID 000000, VERSION 00)
-eth_addr = last 40 hex chars of Keccak-256(public_key[1..65])   # 20 bytes
-key_hash = Keccak-256(eth_addr_bytes)                            # 32 bytes
+eth_addr = last 20 bytes of Keccak-256(public_key[1..65])
+key_hash = Keccak-256(eth_addr)                                  # 32 bytes
 payload  = prefix || key_hash                                    # 36 bytes
 checksum = Blake2b-256(payload)[0..4]                            # 4 bytes
 address  = Base58(payload || checksum)                           # 40 bytes input
@@ -127,15 +160,25 @@ address  = Base58(payload || checksum)                           # 40 bytes inpu
   checksum function `:33-37`.
 - Base58 uses the Bitcoin alphabet and preserves leading zero bytes as `'1'`:
   `rholang/src/rust/interpreter/util/base58.rs:1-35`. With a 4-zero-byte prefix, vault
-  addresses begin with `1111` (secondary confirmation:
-  `asi-chain-client@4166a32:src/vault.rs:100-102`).
+  addresses begin with `1111`.
 - `VaultAddress::parse` validates the prefix and checksum on input:
   `rholang/src/rust/interpreter/util/address_tools.rs:96-115`.
-- Uncompressed keys are the only supported form; no compressed variant is accepted by this path
-  (`address_tools.rs:45-48`). The task's "compressed and uncompressed" vectors therefore need
-  an explicit decision: **compressed public keys produce no vault address in this node.**
+- The function only checks **length**, not the SEC1 prefix. A 33-byte compressed key has no
+  vault address; the node's own vectors use arbitrary 65-byte strings.
+  `rholang/src/rust/interpreter/util/address_tools.rs:44-48`.
 
-A concrete vector still needs to be generated from the pinned code (Phase A).
+Vectors reproduced by the harness (`common/tests/fixtures/asi/vectors.json`):
+
+| Input | Address |
+| --- | --- |
+| node test vector, 65 × `0x00` | `1111WPpi6SB8FpNMtC9drZg3R8T1fH2BVyT52xPUXBbdKDfmskG1r` |
+| node test vector, 65 × `0x11` | `1111pdZDG4MZ3eBfaipaD22VXmbFY6PW9ZdGDWdEcXZz4gGxTxgn9` |
+| node test vector, 65 × `0x22` | `11112CXAkc8pV2AMHUSgHGbFkqovgyY9SRja4ZLSpRC9q7qYZx5SVc` |
+| `m/44'/9999'/0'/0/0` (test mnemonic) | `11117hJwnEmaYPAHDSLQXvkVQWFLa52DTtuv1UtJErRk5EYamVTJt` |
+| `m/44'/9999'/0'/0/1` (test mnemonic) | `11112wi2D2bNkqXJh1ZF2ixrhBrs79PwGnywTja9gf3SjjQPYkhuas` |
+
+The first three match `f1r3node-rust@ffa5638:casper/src/test/resources/VaultAddressTest.rho`
+exactly.
 
 ## 5. Validity, expiration and replay
 
@@ -147,86 +190,177 @@ A concrete vector still needs to be generated from the pinned code (Phase A).
   `docs/node/api-reference.md:159-174`.
 - A closed window or a past expiration is reported as `deploy_expired`; a height beyond the
   admission horizon is `invalid_deploy_window`:
-  `docs/rnode-api/rnode-openapi.json:709`.
+  `node/src/rust/web/shared_handlers.rs:392-400,711`.
 - `expirationTimestamp` is checked as `now > expirationTimestamp`, with `0` meaning not set:
   `models/src/rust/casper/protocol/casper_message.rs:1491-1503`.
-- Shard mismatch is an admission failure ("shard ID mismatch"):
-  `docs/rnode-api/rnode-openapi.json:709`. The shard string is signed, so cross-shard replay
-  requires reproducing a valid signature over a different `shardId`.
+- Shard mismatch is an admission failure ("shard ID mismatch") reported as `illegal_argument`
+  with HTTP 400: `node/src/rust/web/shared_handlers.rs:711`. The shard string is signed, so
+  cross-shard replay requires reproducing a valid signature over a different `shardId`.
 - Unforgeable names created by a deploy are seeded from
   `protobuf(deployer, timestamp, validAfterBlockNumber)`; zero-valued fields are omitted by
   proto3: `models/src/rust/deploy_seed.rs:8-25`. This is why equal `(deployer, timestamp,
   validAfterBlockNumber)` cannot produce two effective deploys.
-- Duplicate submission behaviour (same signature twice) is **UNVERIFIED**; it must be measured
-  on DevNet and recorded, not inferred.
+- Submitting the same signature twice is rejected with HTTP `409` and `duplicate_deploy`:
+  `node/src/rust/web/shared_handlers.rs:377,712`.
 
 ## 6. Transfer term and units
 
-Two current ASI templates exist:
-
-- `asi-chain-client@4166a32:src/vault.rs:34-75`: minimal template using
-  `rho:vault:system`, `findOrCreate`, `deployerAuthKey`, then `vault!("transfer", to, amount, key, resultCh)`.
-- `asi-chain-wallet-sdk@51ba7e0:src/domains/Deploy/factory/rust.ts:32-89`: same calls plus
-  `rho:io:stdout`, a result match and logging. It writes amounts `> i64::MAX` with the Rholang
-  `n` suffix (`:47-48`), i.e. as a `BigInt` literal, and validates `0 < amount < 2^256`
-  (`:37-44`).
+Canonical current template: `asi-chain-wallet-sdk@51ba7e0:src/domains/Deploy/factory/rust.ts:32-89`.
+It uses `rho:vault:system`, `findOrCreate` for source and target, `deployerAuthKey`, then
+`vault!("transfer", to, amount, key, resultCh)`. The older minimal template is
+`asi-chain-client@4166a32:src/vault.rs:34-75`; it is stale for signing but its call sequence is
+the same. The contract side is
+`f1r3node-rust@ffa5638:casper/src/main/resources/SystemVault.rho:146-166` (`findOrCreate`),
+`:79-91` (`deployerAuthKey`) and `:272-286` (`transfer`).
 
 Node-side facts:
 
-- The vault accepts a transfer amount only in `1..2^256-1`; the amount may be a Rholang `Int`
-  or `BigInt` and is read without loss: `docs/node/api-reference.md:106`.
-- `2^63-1` is the largest Rholang `Int` (signed 64-bit); above that the term must use the
-  `BigInt` literal syntax (`<decimal>n`) or the value will not parse as intended. The SDK's
-  `MAX_INT64 = (1n << 63n) - 1n` and suffix logic implement this:
-  `asi-chain-wallet-sdk@51ba7e0:src/utils/constants/index.ts:25`,
-  `.../src/domains/Deploy/factory/rust.ts:46-48`.
-- Native token decimals: the node reports `nativeTokenDecimals` from genesis
-  (`docs/node/api-reference.md:141,168`). The ASI client assumes `1 token = 100,000,000 dust`
-  (8 decimals): `asi-chain-client@4166a32:src/vault.rs:10-13`. The value for DevNet is
-  **UNVERIFIED** until `/api/status` is read from a reachable node.
+- The vault accepts a transfer amount only in `1..2^256-1`; the source balance is capped at
+  `2^256-1`:
+  - `amount.toBigInt() > 0n` is enforced before transfer:
+    `casper/src/main/resources/SystemVault.rho:344`.
+  - add/store aborts above `2^256-1`:
+    `casper/src/main/resources/NonNegativeNumber.rho:19-27,64`.
+- `DeployData::validate_amounts` does **not** inspect the term, so a deploy with
+  `amount = 0` passes admission and fails at execution. The harness records both outcomes
+  (`deploy_amount_validation` and the `amount-0` note).
+- `2^63-1` is the largest Rholang `Int`. The parser lexes `-?\d+` as a long and `-?\d+n` as a
+  bigint (`rholang-rs@3487b7e:rholang-tree-sitter/grammar.js:599,603`); a decimal above
+  `i64::MAX` without the `n` suffix fails to parse. The harness confirms
+  `9223372036854775807` parses plainly, `9223372036854775808` only with `n`.
+  The SDK implements the same rule with `MAX_INT64 = (1n << 63n) - 1n`
+  (`asi-chain-wallet-sdk@51ba7e0:src/utils/constants/index.ts:25`).
+- Native token is `ASI` with **18 decimals** on public testnet (live `/api/status`, §8). The old
+  ASI client's `1 token = 100,000,000` dust (8 decimals) is wrong for this network:
+  `asi-chain-client@4166a32:src/vault.rs:10-13`.
 
 The firmware must compile one template with a version identifier and build it from structured
 fields, never accept the term from the host.
 
+### 6.1 Firmware template `ASI_TRANSFER_TEMPLATE_V1`
+
+The exact text, with `{FROM}`, `{TO}` and `{AMOUNT}` as the only substitutions, is published in
+`common/tests/fixtures/asi/vectors.json` (`transfer_template`) and generated by
+`asi/conformance/src/main.rs` (`TRANSFER_TEMPLATE_V1`).
+
+- Same call sequence as the SDK (`asi-chain-wallet-sdk@51ba7e0:src/domains/Deploy/factory/rust.ts:49-86`):
+  `findOrCreate` on the source **and** the target, `deployerAuthKey`, then `transfer`. The SDK's
+  `stdout` reporting branches are dropped: they do not affect state.
+- The explicit target `findOrCreate` is kept even though, in the pinned node, `_transferTemplate`
+  registers the target itself before `_deposit`
+  (`f1r3node-rust@ffa5638:casper/src/main/resources/SystemVault.rho:325-334,354-361`). The testnet
+  build is not the pinned revision, and the explicit call is idempotent.
+- All binds in the join are linear (`<-`), so the dev-branch rule that rejects mixed bind kinds in
+  a join (`MixedJoinBindKinds`) does not apply.
+- Addresses are substituted without escaping: the firmware only substitutes Base58 vault
+  addresses it has validated (prefix + checksum), whose alphabet contains no `"` or `\`.
+- Runtime check: `asi/scripts/node-template-check.sh` runs the template through the node's own
+  genesis, block creation and runtime manager (`casper` test harness) on the pinned revision and
+  checks balances: 1 base unit to an unregistered vault, a second transfer to the registered
+  vault, `i64::MAX+1` (BigInt literal, refused for insufficient funds, nothing moves) and `0`
+  (refused, nothing moves).
+  Result on `f1r3node-rust@ffa5638` (2026-12-02, phlo price 1): all four cases pass. Phlo cost was
+  416,704 for 1 base unit to an unregistered vault, 218,758 for the refused `i64::MAX+1` and
+  219,827 for the refused `0`. A refused transfer still charges phlo and does not fail the deploy
+  (`is_failed = false`), so the device cannot tell the user a transfer "succeeded" from deploy
+  inclusion alone. These costs are far below the testnet `maxPhloLimit` of 20,000,000.
+
+### 6.2 HTTP deploy body
+
+`POST /api/deploy` takes `DeployRequest { data, deployer, signature, sigAlgorithm }`
+(`f1r3node-rust@ffa5638:models/src/rust/deploy_request.rs:9-18`), where `data` is the serde form
+of `DeployData`: `term`, `timestamp`, `phloPrice` (decimal string), `phloLimit`,
+`validAfterBlockNumber`, `shardId` and **`expiration_timestamp`** (snake_case, no rename;
+`null` for none) (`models/src/rust/casper/protocol/casper_message.rs:1451-1472`). The node checks
+it with `DeployRequest::to_signed` (`deploy_request.rs:46-66`). Every deploy vector carries its
+`http_request`, and `asi-conformance verify <file>` runs `to_signed` on host- or emulator-produced
+bodies.
+
+### 6.3 Second signature algorithm: `secp256k1:eth`
+
+The node also accepts `sigAlgorithm` `"secp256k1:eth"` (alias `"secp256k1-eth"`)
+(`f1r3node-rust@ffa5638:crypto/src/rust/signatures/signatures_alg.rs:88-89`), for which
+`Signed::signature_hash` computes
+`Keccak256("\x19Ethereum Signed Message:\n" || decimal(len) || proto)`
+(`crypto/src/rust/signatures/signed.rs:101-108,122-126`). That is the Ethereum
+personal-message domain. This fork never emits it: the firmware signs only `"secp256k1"`
+(Blake2b-256 domain). A key that also signs Ethereum personal messages could have those
+signatures accepted as ASI deploys under `secp256k1:eth`; the dedicated coin type keeps ASI keys
+apart from Ethereum app keys (see the threat model).
+
 ## 7. Derivation path and SLIP-44
 
-- Current ASI wallet SDK uses coin type **60** (Ethereum):
+- Current ASI wallet SDK defaults to coin type **60** (Ethereum):
   `asi-chain-wallet-sdk@51ba7e0:src/utils/constants/index.ts:5`
-  (`ASI_COIN_TYPE = 60`), with path shape `m/44'/coinType'/account'/change/index`
-  (`CRYPTO_PROFILE.md:140-143`). Task §4 forbids coin type 60; this incompatibility must go in
-  the ADR.
-- SLIP-44 as fetched on 2026-12-02 has **no ASI, REV, RChain or F1R3 entry**
-  (https://github.com/satoshilabs/slips/blob/master/slip-0044.md). A dedicated placeholder coin
-  type is therefore required until one is registered.
+  (`ASI_COIN_TYPE = 60`), path shape `m/44'/coinType'/account'/change/index`
+  (`.../src/domains/Bip44Path/index.ts:79-137`). Task §4 forbids coin type 60.
+- SLIP-44 at `satoshilabs/slips@02e7b618deb32952acf77aceb0b6ba984c2420b5`
+  (2026-11-20) has **no ASI, REV, RChain or F1R3 entry**
+  (`slip-0044.md`, checked by searching the full table).
+- No registered coin type exists, so this fork uses **placeholder `9999`**, clearly marked
+  unregistered, until a value is assigned. It must never be coin type 60. The path is
+  `m/44'/9999'/account'/0/index`; see `asi/docs/adr/0001-key-path-and-signing.md`. Replace the
+  value before any production use; see the SLIP-44 tracking issue in the fork.
 
-## 8. Public DevNet (documented values)
+## 8. Networks
 
-Source: https://docs.asichain.io/general/useful-links/ (fetched 2026-12-02). These are
-documentation claims, not verified by a successful request.
+### 8.1 Public testnet (verified 2026-12-02)
+
+`GET https://rpc.testnet.asichain.io/api/status` returned HTTP 200 with:
+
+| Field | Value |
+| --- | --- |
+| `version.node` | `F1r3node Rust 0.4.46 (0.4.46-testnet.20261127-7d3455afe56d)` |
+| `networkId` | `ASItestnet` |
+| `shardId` | `root` |
+| `nativeTokenName` / `nativeTokenSymbol` | `ASI` / `ASI` |
+| `nativeTokenDecimals` | `18` |
+| `minPhloPrice` | `100000000000` (10^11) |
+| `maxPhloLimit` | `20000000` |
+| `deployLifespan` | `300` |
+| `maxParentDepth` | `15` |
+| `maxUserDeploysPerBlock` | `128` |
+| `isReady` / `isReadOnly` | `true` / `true` |
+| `latestBlockNumber` | `49627` (point-in-time) |
+
+Endpoints (operator-supplied network notes, 2026-12-02):
+
+- Read API: `https://rpc.testnet.asichain.io`
+- Write API: `https://rpc.testnet.asichain.io/validator`
+- Submit a signed deploy: `POST https://rpc.testnet.asichain.io/validator/api/deploy`
+- Explorer: `https://explorer.testnet.asichain.io/`
+- Indexer GraphQL: `https://explorer.testnet.asichain.io/v1/graphql`
+- Faucet: `https://faucet.testnet.asichain.io/`
+- Wallet: `https://wallet.testnet.asichain.io`
+- Bootstrap (P2P): `rnode://4cadd9886def799dae30129419dd9fbd15da5dad@bootstrap.p2p.testnet.asichain.io?protocol=40400&discovery=40404`
+- Genesis block hash: `e3cffc94f51844d18eda9c60aff8f0560af0dc2fe9f100fda6aaa8f87cca39f1`
+
+The build's commit `7d3455afe56d` is not in the local `f1r3node-rust` clone and could not be
+fetched by SHA; the running node may differ from the pinned revision in unknown ways. Treat
+behavioral differences as possible until a submission matches the pinned code.
+
+### 8.2 Public DevNet (documented, unreachable from this host)
+
+Source: https://docs.asichain.io/general/useful-links/ (fetched 2026-12-02):
 
 - HTTP API (write + read): `http://34.196.119.4:40403`
 - gRPC: `34.196.119.4:40401`
 - Indexer GraphQL: `https://indexer.dev.asichain.io/v1/graphql`
 - Faucet API: `https://ffyp8igwwc.execute-api.us-east-1.amazonaws.com`
-- Bootstrap (P2P only): `rnode://0d1312b556db1d3fa4745fd88c29f8e15095621e@54.152.57.201?protocol=40400&discovery=40404`
-- Explorer: `https://explorer.dev.asichain.io`; wallet `https://wallet.dev.asichain.io`;
-  faucet UI `https://faucet.dev.asichain.io`
+- Explorer: `https://explorer.dev.asichain.io`; wallet `https://wallet.dev.asichain.io`
 
-`GET http://34.196.119.4:40403/api/status` **failed to connect** from this host on 2026-12-02
-(connection refused/timeout). Reachability, `shardId`, `networkId`, `nativeTokenSymbol`,
-`nativeTokenDecimals`, `minPhloPrice`, `maxPhloLimit`, `deployLifespan` and `maxParentDepth` are
-therefore **UNVERIFIED** for DevNet. The docs also disagree internally on gRPC port
-(`40401` in the endpoint list, `-p 40402` in an example command), so treat ports as
-**UNVERIFIED** until tested.
+`GET http://34.196.119.4:40403/api/status` failed to connect from this host on 2026-12-02.
+DevNet reachability, shard, token and limits are **UNVERIFIED**.
 
 ## 9. Open questions
 
-1. Which node revision and API does DevNet actually run? Is it this `f1r3node-rust` build, the
-   Rust node image `public.ecr.aws/f6y9h6x4/asi-chain/node:latest`, or a Scala node?
-2. Why does `asi-chain-client` sign `term || timestamp_le` instead of the protobuf digest?
-3. Is the SDK template or the client template the current canonical transfer? Which one does
-   the node's vault contract accept today?
-4. What is the exact duplicate-deploy behaviour on DevNet?
-5. Is `nativeTokenSymbol` `ASI`, `F1R3` or something else, and are decimals 8?
-6. Does DevNet expose the HTTP JSON API (`/api/deploy`, `/api/status`) or only legacy gRPC?
-7. Confirm the shard ID and whether `root` is current.
+1. Exact revision of the public testnet node (`7d3455afe56d` unavailable). Which pinned-code
+   differences matter for signature/admission behavior?
+2. Does any other ASI component use a different derivation path at runtime (the SDK uses 60)?
+3. How should the placeholder coin type be replaced once SLIP-44 assigns one, and is migration
+   of derived accounts required?
+4. Duplicate-deploy handling is now pinned in code (`409 duplicate_deploy`); confirm the same
+   response over HTTPS on testnet during Phase C.
+5. A phlo price below the node minimum is an admission failure reported as `illegal_argument`
+   (`f1r3node-rust@ffa5638:node/src/rust/web/shared_handlers.rs:711`). Whether testnet enforces
+   exactly the reported `minPhloPrice` is **UNVERIFIED** until a testnet submission.
