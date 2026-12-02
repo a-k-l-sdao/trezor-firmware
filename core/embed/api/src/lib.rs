@@ -1,4 +1,4 @@
-#![no_std]
+#![cfg_attr(not(test), no_std)]
 #![cfg_attr(not(target_os = "none"), feature(thread_local))]
 
 use rtl::fatal_error;
@@ -10,6 +10,7 @@ pub mod allocator;
 mod app_state;
 mod crypto;
 pub mod crypto_ipc;
+pub mod structs;
 mod syslog;
 mod ui;
 mod v1;

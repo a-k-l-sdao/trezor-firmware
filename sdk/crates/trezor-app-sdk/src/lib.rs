@@ -14,8 +14,8 @@
 //!              disable on stable toolchains to fall back to stable-compatible
 //!              implementations.
 //!
-//! Without `app`, only `structs` (shared API types) are available — suitable
-//! for the core app which only needs to work with the API structs.
+//! Without `app`, only `traits` (the ABI shared with Core) is available —
+//! what Core's side of the API needs.
 
 #![cfg_attr(not(feature = "test"), no_std)]
 #![allow(internal_features)]
@@ -32,8 +32,6 @@ extern crate alloc;
 #[cfg(feature = "app")]
 /// The SDK's [`Error`] type and helpers to add context to results.
 pub mod error;
-// Always available: shared API structs used by both core app and extapps
-pub mod structs;
 
 #[cfg(feature = "app")]
 /// The app runtime: the entry point, access to Core's API and the heap allocator.
