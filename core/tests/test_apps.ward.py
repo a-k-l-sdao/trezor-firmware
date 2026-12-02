@@ -1574,7 +1574,7 @@ class TestWardWmAuthorisation(unittest.TestCase):
 class TestWardRecordCommit(unittest.TestCase):
     """`offline_store.record_commit`: what an offer claim names a queued record by."""
 
-    _WALLET = b"\xa0" * 16
+    _WALLET = b"\xa0" * 32  # records name the Mini WARD cache's wallet id
 
     def _rec(self, identifier=b"addr1", value=b"one", pending=False, offered=False):
         return OS.encode_record(

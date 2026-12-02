@@ -6,6 +6,9 @@ from trezor import config
 
 _WALLET_A = b"\xa0" * 16
 _WALLET_B = b"\xb0" * 16
+# the offline store's records are named by the Mini WARD cache's wallet id, 32 bytes
+_REC_A = b"\xa0" * 32
+_REC_B = b"\xb0" * 32
 
 def _identity(identifier, key_type=b"address", app_id=b"btc"):
     """The bytes a record is FOUND by, framed the way `offline_store.identity_block` frames them.
@@ -72,12 +75,12 @@ class TestWardStore(unittest.TestCase):
         ever served the session that wrote them -- which is exactly the state this feature
         exists to leave.
         """
-        rec = _record(_WALLET_A, _ID_1, b"bc1qexampleaddress")
-        self.assertTrue(ward_store.store_put(_WALLET_A, ward_store.STORE_VERSION, _ID_1, rec))
+        rec = _record(_REC_A, _ID_1, b"bc1qexampleaddress")
+        self.assertTrue(ward_store.store_put(_REC_A, ward_store.STORE_VERSION, _ID_1, rec))
 
         self.reboot()
 
-        self.assertEqual(ward_store.store_get(_WALLET_A, _full(_ID_1)), rec)
+        self.assertEqual(ward_store.store_get(_REC_A, _full(_ID_1)), rec)
 
     def test_wallets_cannot_see_each_others_records(self):
         """A passphrase switch must not surface another wallet's entry at the same path.
@@ -86,16 +89,16 @@ class TestWardStore(unittest.TestCase):
         entry_key alone would find whichever was written last, and the user would be shown one
         hidden wallet's data while believing they were in another.
         """
-        rec_a = _record(_WALLET_A, _ID_1, b"wallet-a-value")
-        self.assertTrue(ward_store.store_put(_WALLET_A, ward_store.STORE_VERSION, _ID_1, rec_a))
+        rec_a = _record(_REC_A, _ID_1, b"wallet-a-value")
+        self.assertTrue(ward_store.store_put(_REC_A, ward_store.STORE_VERSION, _ID_1, rec_a))
 
-        self.assertIsNone(ward_store.store_get(_WALLET_B, _full(_ID_1)))
+        self.assertIsNone(ward_store.store_get(_REC_B, _full(_ID_1)))
 
-        rec_b = _record(_WALLET_B, _ID_1, b"wallet-b-value")
-        self.assertTrue(ward_store.store_put(_WALLET_B, ward_store.STORE_VERSION, _ID_1, rec_b))
+        rec_b = _record(_REC_B, _ID_1, b"wallet-b-value")
+        self.assertTrue(ward_store.store_put(_REC_B, ward_store.STORE_VERSION, _ID_1, rec_b))
 
-        self.assertEqual(ward_store.store_get(_WALLET_A, _full(_ID_1)), rec_a)
-        self.assertEqual(ward_store.store_get(_WALLET_B, _full(_ID_1)), rec_b)
+        self.assertEqual(ward_store.store_get(_REC_A, _full(_ID_1)), rec_a)
+        self.assertEqual(ward_store.store_get(_REC_B, _full(_ID_1)), rec_b)
 
     def test_both_wallets_survive_switching_across_reboots(self):
         """Write A, cycle, write B, cycle, and both are still there.
@@ -104,16 +107,16 @@ class TestWardStore(unittest.TestCase):
         A `_find` that matched too loosely, or an allocator that handed out an occupied slot,
         would pass isolation within one session and still lose a wallet across a switch.
         """
-        rec_a = _record(_WALLET_A, _ID_1, b"a")
-        self.assertTrue(ward_store.store_put(_WALLET_A, ward_store.STORE_VERSION, _ID_1, rec_a))
+        rec_a = _record(_REC_A, _ID_1, b"a")
+        self.assertTrue(ward_store.store_put(_REC_A, ward_store.STORE_VERSION, _ID_1, rec_a))
         self.reboot()
 
-        rec_b = _record(_WALLET_B, _ID_2, b"b")
-        self.assertTrue(ward_store.store_put(_WALLET_B, ward_store.STORE_VERSION, _ID_2, rec_b))
+        rec_b = _record(_REC_B, _ID_2, b"b")
+        self.assertTrue(ward_store.store_put(_REC_B, ward_store.STORE_VERSION, _ID_2, rec_b))
         self.reboot()
 
-        self.assertEqual(ward_store.store_get(_WALLET_A, _full(_ID_1)), rec_a)
-        self.assertEqual(ward_store.store_get(_WALLET_B, _full(_ID_2)), rec_b)
+        self.assertEqual(ward_store.store_get(_REC_A, _full(_ID_1)), rec_a)
+        self.assertEqual(ward_store.store_get(_REC_B, _full(_ID_2)), rec_b)
 
     def test_a_full_store_refuses_and_keeps_everything(self):
         """Full means full: the write fails and not one existing record moves.
@@ -125,23 +128,23 @@ class TestWardStore(unittest.TestCase):
         keys = [_identity(bytes([i]) * 4) for i in range(ward_store.MAX_STORE_ENTRIES)]
         records = {}
         for k in keys:
-            rec = _record(_WALLET_A, k, b"payload")
+            rec = _record(_REC_A, k, b"payload")
             records[k] = rec
-            self.assertTrue(ward_store.store_put(_WALLET_A, ward_store.STORE_VERSION, k, rec))
+            self.assertTrue(ward_store.store_put(_REC_A, ward_store.STORE_VERSION, k, rec))
 
         overflow_key = _identity(b"\xff" * 4)
         self.assertFalse(
             ward_store.store_put(
-                _WALLET_A,
+                _REC_A,
                 ward_store.STORE_VERSION,
                 overflow_key,
-                _record(_WALLET_A, overflow_key),
+                _record(_REC_A, overflow_key),
             )
         )
-        self.assertIsNone(ward_store.store_get(_WALLET_A, _full(overflow_key)))
+        self.assertIsNone(ward_store.store_get(_REC_A, _full(overflow_key)))
 
         for k in keys:
-            self.assertEqual(ward_store.store_get(_WALLET_A, _full(k)), records[k])
+            self.assertEqual(ward_store.store_get(_REC_A, _full(k)), records[k])
 
     def test_a_full_store_still_accepts_a_replacement(self):
         """Being full blocks NEW records, not updates to ones already held.
@@ -152,15 +155,15 @@ class TestWardStore(unittest.TestCase):
         """
         keys = [_identity(bytes([i]) * 4) for i in range(ward_store.MAX_STORE_ENTRIES)]
         for k in keys:
-            self.assertTrue(ward_store.store_put(_WALLET_A, ward_store.STORE_VERSION, k, _record(_WALLET_A, k)))
+            self.assertTrue(ward_store.store_put(_REC_A, ward_store.STORE_VERSION, k, _record(_REC_A, k)))
 
-        replacement = _record(_WALLET_A, keys[0], b"new-payload")
+        replacement = _record(_REC_A, keys[0], b"new-payload")
         self.assertTrue(
             ward_store.store_put(
-                _WALLET_A, ward_store.STORE_VERSION, keys[0], replacement
+                _REC_A, ward_store.STORE_VERSION, keys[0], replacement
             )
         )
-        self.assertEqual(ward_store.store_get(_WALLET_A, _full(keys[0])), replacement)
+        self.assertEqual(ward_store.store_get(_REC_A, _full(keys[0])), replacement)
 
     def test_an_unknown_version_is_not_findable_by_identity(self):
         """The frozen-prefix contract, and the boundary between its two lookups.
@@ -175,7 +178,7 @@ class TestWardStore(unittest.TestCase):
         confirmation screen -- and to remove it once they do, and it does that by SLOT: see
         `test_an_unreadable_record_is_findable_by_slot_and_removable`.
         """
-        rec = bytearray(_record(_WALLET_A, _ID_1))
+        rec = bytearray(_record(_REC_A, _ID_1))
         rec[0] = 0x7F  # a version this build knows nothing about
         rec = bytes(rec)
 
@@ -184,43 +187,43 @@ class TestWardStore(unittest.TestCase):
 
         common.set(common.APP_WARD_DRAFT, 0x40, rec)
 
-        self.assertIsNone(ward_store.store_find(_WALLET_A, _full(_ID_1)))
-        self.assertIsNone(ward_store.store_get(_WALLET_A, _full(_ID_1)))
+        self.assertIsNone(ward_store.store_find(_REC_A, _full(_ID_1)))
+        self.assertIsNone(ward_store.store_get(_REC_A, _full(_ID_1)))
 
         # ...while the by-slot path both sees it and hands back the bytes untouched
-        self.assertEqual(ward_store.store_find_unreadable(_WALLET_A), 0)
+        self.assertEqual(ward_store.store_find_unreadable(_REC_A), 0)
         self.assertEqual(ward_store.store_read_slot(0), rec)
 
     def test_deleting_frees_the_slot_and_leaves_neighbours_alone(self):
-        rec1 = _record(_WALLET_A, _ID_1, b"one")
-        rec2 = _record(_WALLET_A, _ID_2, b"two")
-        self.assertTrue(ward_store.store_put(_WALLET_A, ward_store.STORE_VERSION, _ID_1, rec1))
-        self.assertTrue(ward_store.store_put(_WALLET_A, ward_store.STORE_VERSION, _ID_2, rec2))
+        rec1 = _record(_REC_A, _ID_1, b"one")
+        rec2 = _record(_REC_A, _ID_2, b"two")
+        self.assertTrue(ward_store.store_put(_REC_A, ward_store.STORE_VERSION, _ID_1, rec1))
+        self.assertTrue(ward_store.store_put(_REC_A, ward_store.STORE_VERSION, _ID_2, rec2))
 
-        ward_store.store_delete(_WALLET_A, _full(_ID_1))
+        ward_store.store_delete(_REC_A, _full(_ID_1))
 
-        self.assertIsNone(ward_store.store_get(_WALLET_A, _full(_ID_1)))
-        self.assertEqual(ward_store.store_get(_WALLET_A, _full(_ID_2)), rec2)
+        self.assertIsNone(ward_store.store_get(_REC_A, _full(_ID_1)))
+        self.assertEqual(ward_store.store_get(_REC_A, _full(_ID_2)), rec2)
 
         key3 = _identity(b"addr3")
-        rec3 = _record(_WALLET_A, key3, b"three")
-        self.assertTrue(ward_store.store_put(_WALLET_A, ward_store.STORE_VERSION, key3, rec3))
-        self.assertEqual(ward_store.store_get(_WALLET_A, _full(key3)), rec3)
+        rec3 = _record(_REC_A, key3, b"three")
+        self.assertTrue(ward_store.store_put(_REC_A, ward_store.STORE_VERSION, key3, rec3))
+        self.assertEqual(ward_store.store_get(_REC_A, _full(key3)), rec3)
 
     def test_deleting_something_that_is_not_there_is_a_no_op(self):
-        ward_store.store_delete(_WALLET_A, _full(_ID_1))
-        self.assertIsNone(ward_store.store_get(_WALLET_A, _full(_ID_1)))
+        ward_store.store_delete(_REC_A, _full(_ID_1))
+        self.assertIsNone(ward_store.store_get(_REC_A, _full(_ID_1)))
 
     def test_listing_is_scoped_to_one_wallet(self):
         """Enumeration is where a missing filter leaks another hidden wallet's existence."""
-        rec_a = _record(_WALLET_A, _ID_1, b"a")
-        rec_b = _record(_WALLET_B, _ID_2, b"b")
-        ward_store.store_put(_WALLET_A, ward_store.STORE_VERSION, _ID_1, rec_a)
-        ward_store.store_put(_WALLET_B, ward_store.STORE_VERSION, _ID_2, rec_b)
+        rec_a = _record(_REC_A, _ID_1, b"a")
+        rec_b = _record(_REC_B, _ID_2, b"b")
+        ward_store.store_put(_REC_A, ward_store.STORE_VERSION, _ID_1, rec_a)
+        ward_store.store_put(_REC_B, ward_store.STORE_VERSION, _ID_2, rec_b)
 
         # (slot, record) pairs: a caller that wants to change a record's flags needs the handle
-        self.assertEqual(ward_store.store_list(_WALLET_A), [(0, rec_a)])
-        self.assertEqual(ward_store.store_list(_WALLET_B), [(1, rec_b)])
+        self.assertEqual(ward_store.store_list(_REC_A), [(0, rec_a)])
+        self.assertEqual(ward_store.store_list(_REC_B), [(1, rec_b)])
 
     def test_a_replacement_keeps_the_slot_it_had(self):
         """A record is addressed by its slot, and a rewrite must not move it.
@@ -232,26 +235,26 @@ class TestWardStore(unittest.TestCase):
         """
         for i, ident in enumerate((_ID_1, _ID_2, _identity(b"addr3"))):
             self.assertTrue(
-                ward_store.store_put(_WALLET_A, ward_store.STORE_VERSION, ident, _record(_WALLET_A, ident, b"v"))
+                ward_store.store_put(_REC_A, ward_store.STORE_VERSION, ident, _record(_REC_A, ident, b"v"))
             )
-            self.assertEqual(ward_store.store_find(_WALLET_A, _full(ident)), i)
+            self.assertEqual(ward_store.store_find(_REC_A, _full(ident)), i)
 
         # the middle one, twice: longer, then shorter again
-        longer = _record(_WALLET_A, _ID_2, b"v" * 400)
-        self.assertTrue(ward_store.store_put(_WALLET_A, ward_store.STORE_VERSION, _ID_2, longer))
-        self.assertEqual(ward_store.store_find(_WALLET_A, _full(_ID_2)), 1)
+        longer = _record(_REC_A, _ID_2, b"v" * 400)
+        self.assertTrue(ward_store.store_put(_REC_A, ward_store.STORE_VERSION, _ID_2, longer))
+        self.assertEqual(ward_store.store_find(_REC_A, _full(_ID_2)), 1)
 
-        shorter = _record(_WALLET_A, _ID_2, b"v")
-        self.assertTrue(ward_store.store_put(_WALLET_A, ward_store.STORE_VERSION, _ID_2, shorter))
-        self.assertEqual(ward_store.store_find(_WALLET_A, _full(_ID_2)), 1)
+        shorter = _record(_REC_A, _ID_2, b"v")
+        self.assertTrue(ward_store.store_put(_REC_A, ward_store.STORE_VERSION, _ID_2, shorter))
+        self.assertEqual(ward_store.store_find(_REC_A, _full(_ID_2)), 1)
 
         # and enumeration order is unchanged
         self.assertEqual(
-            ward_store.store_list(_WALLET_A),
+            ward_store.store_list(_REC_A),
             [
-                (0, _record(_WALLET_A, _ID_1, b"v")),
+                (0, _record(_REC_A, _ID_1, b"v")),
                 (1, shorter),
-                (2, _record(_WALLET_A, _identity(b"addr3"), b"v")),
+                (2, _record(_REC_A, _identity(b"addr3"), b"v")),
             ],
         )
 
@@ -264,40 +267,40 @@ class TestWardStore(unittest.TestCase):
         """
         entry_hash = b"\xab" * 16  # stands in for keys.wallet_entry, opaque to this layer
         compact = (
-            ward_store.store_prefix(_WALLET_A, ward_store.STORE_VERSION_COMPACT)
+            ward_store.store_prefix(_REC_A, ward_store.STORE_VERSION_COMPACT)
             + entry_hash  # no wallet tag: the hash already commits to wallet_id
             + b"\x01"
             + b"v"
         )
-        full = _record(_WALLET_A, _ID_1, b"w")
+        full = _record(_REC_A, _ID_1, b"w")
 
         self.assertTrue(
             ward_store.store_put(
-                _WALLET_A, ward_store.STORE_VERSION_COMPACT, entry_hash, compact
+                _REC_A, ward_store.STORE_VERSION_COMPACT, entry_hash, compact
             )
         )
         self.assertTrue(
-            ward_store.store_put(_WALLET_A, ward_store.STORE_VERSION, _ID_1, full)
+            ward_store.store_put(_REC_A, ward_store.STORE_VERSION, _ID_1, full)
         )
 
         both = [
             (ward_store.STORE_VERSION, _ID_1),
             (ward_store.STORE_VERSION_COMPACT, entry_hash),
         ]
-        self.assertEqual(ward_store.store_get(_WALLET_A, both), compact)  # slot order
+        self.assertEqual(ward_store.store_get(_REC_A, both), compact)  # slot order
         self.assertEqual(
-            ward_store.store_get(_WALLET_A, [(ward_store.STORE_VERSION, _ID_1)]), full
+            ward_store.store_get(_REC_A, [(ward_store.STORE_VERSION, _ID_1)]), full
         )
         self.assertIsNone(
             ward_store.store_get(
-                _WALLET_A, [(ward_store.STORE_VERSION, entry_hash)]
+                _REC_A, [(ward_store.STORE_VERSION, entry_hash)]
             )  # right bytes, wrong form
         )
 
         # ENUMERATION SEES ONLY THE FULL FORM: a compact record carries nothing that says whose it
         # is, which is exactly the eight bytes it saves. Neither is mistaken for unreadable.
-        self.assertEqual(len(ward_store.store_list(_WALLET_A)), 1)
-        self.assertIsNone(ward_store.store_find_unreadable(_WALLET_A))
+        self.assertEqual(len(ward_store.store_list(_REC_A)), 1)
+        self.assertIsNone(ward_store.store_find_unreadable(_REC_A))
 
     def test_a_record_may_change_form_in_place(self):
         """Rewriting an entry compactly must TAKE OVER its slot, not leave the old form behind.
@@ -306,13 +309,13 @@ class TestWardStore(unittest.TestCase):
         lookup returned would depend on slot order -- so a value the user replaced could come back.
         """
         entry_hash = b"\xcd" * 16
-        full = _record(_WALLET_A, _ID_1, b"first")
+        full = _record(_REC_A, _ID_1, b"first")
         self.assertTrue(
-            ward_store.store_put(_WALLET_A, ward_store.STORE_VERSION, _ID_1, full)
+            ward_store.store_put(_REC_A, ward_store.STORE_VERSION, _ID_1, full)
         )
 
         compact = (
-            ward_store.store_prefix(_WALLET_A, ward_store.STORE_VERSION_COMPACT)
+            ward_store.store_prefix(_REC_A, ward_store.STORE_VERSION_COMPACT)
             + entry_hash
             + b"\x01"
             + len(b"second").to_bytes(2, "big")
@@ -320,7 +323,7 @@ class TestWardStore(unittest.TestCase):
         )
         self.assertTrue(
             ward_store.store_put(
-                _WALLET_A,
+                _REC_A,
                 ward_store.STORE_VERSION_COMPACT,
                 entry_hash,
                 compact,
@@ -328,13 +331,13 @@ class TestWardStore(unittest.TestCase):
             )
         )
 
-        self.assertEqual(len(ward_store.store_list(_WALLET_A)), 0)  # compact: not enumerable
+        self.assertEqual(len(ward_store.store_list(_REC_A)), 0)  # compact: not enumerable
         self.assertIsNone(
-            ward_store.store_get(_WALLET_A, [(ward_store.STORE_VERSION, _ID_1)])
+            ward_store.store_get(_REC_A, [(ward_store.STORE_VERSION, _ID_1)])
         )
         self.assertEqual(
             ward_store.store_get(
-                _WALLET_A, [(ward_store.STORE_VERSION_COMPACT, entry_hash)]
+                _REC_A, [(ward_store.STORE_VERSION_COMPACT, entry_hash)]
             ),
             compact,
         )
@@ -347,12 +350,12 @@ class TestWardStore(unittest.TestCase):
         of confusion that looks like ordinary operation rather than an error.
         """
         ward_store.set_root(_WALLET_A, b"\x01" * 32, 5)
-        rec = _record(_WALLET_A, _ID_1, b"kept")
-        self.assertTrue(ward_store.store_put(_WALLET_A, ward_store.STORE_VERSION, _ID_1, rec))
+        rec = _record(_REC_A, _ID_1, b"kept")
+        self.assertTrue(ward_store.store_put(_REC_A, ward_store.STORE_VERSION, _ID_1, rec))
 
         ward_store.set_root(_WALLET_A, b"\x02" * 32, 6)
 
-        self.assertEqual(ward_store.store_get(_WALLET_A, _full(_ID_1)), rec)
+        self.assertEqual(ward_store.store_get(_REC_A, _full(_ID_1)), rec)
         self.assertEqual(ward_store.get_root(_WALLET_A), b"\x02" * 32)
         self.assertEqual(ward_store.get_counter(_WALLET_A), 6)
 
@@ -400,11 +403,11 @@ class TestWardStore(unittest.TestCase):
         would be unfindable -- present in flash, invisible to every lookup, and occupying a slot
         the user cannot free.
         """
-        rec = _record(_WALLET_A, _ID_1)
+        rec = _record(_REC_A, _ID_1)
         with self.assertRaises(ValueError):
-            ward_store.store_put(_WALLET_B, ward_store.STORE_VERSION, _ID_1, rec)
+            ward_store.store_put(_REC_B, ward_store.STORE_VERSION, _ID_1, rec)
         with self.assertRaises(ValueError):
-            ward_store.store_put(_WALLET_A, ward_store.STORE_VERSION, _ID_2, rec)
+            ward_store.store_put(_REC_A, ward_store.STORE_VERSION, _ID_2, rec)
 
     def test_a_compact_record_is_scoped_by_its_name_alone(self):
         """No wallet tag, so the NAME has to do the scoping -- and it does, being a hash over
@@ -416,21 +419,21 @@ class TestWardStore(unittest.TestCase):
         """
         mine, theirs = b"\x11" * 16, b"\x22" * 16
         rec = (
-            ward_store.store_prefix(_WALLET_A, ward_store.STORE_VERSION_COMPACT)
+            ward_store.store_prefix(_REC_A, ward_store.STORE_VERSION_COMPACT)
             + mine
             + b"\x01"
             + b"v"
         )
         self.assertTrue(
             ward_store.store_put(
-                _WALLET_A, ward_store.STORE_VERSION_COMPACT, mine, rec
+                _REC_A, ward_store.STORE_VERSION_COMPACT, mine, rec
             )
         )
 
         # the other wallet's name for its own entry finds nothing...
         self.assertIsNone(
             ward_store.store_get(
-                _WALLET_B, [(ward_store.STORE_VERSION_COMPACT, theirs)]
+                _REC_B, [(ward_store.STORE_VERSION_COMPACT, theirs)]
             )
         )
         # ...and the record is only 19 bytes: version, name, flags, value
@@ -445,20 +448,21 @@ class TestWardStore(unittest.TestCase):
         records from another's on this device. Asserted rather than left implicit: a reader who finds
         this surprising should find it DOCUMENTED, not discover it from a mixed-up label.
         """
-        twin = _WALLET_A[:8] + b"\xff" * 8  # differs from _WALLET_A only past the truncation
-        self.assertNotEqual(twin, _WALLET_A)
+        twin = _REC_A[:8] + b"\xff" * 24  # differs from _REC_A only past the truncation
+        self.assertNotEqual(twin, _REC_A)
+        root_twin = _WALLET_A[:8] + b"\xff" * 8
 
-        rec = _record(_WALLET_A, _ID_1, b"shared")
-        self.assertTrue(ward_store.store_put(_WALLET_A, ward_store.STORE_VERSION, _ID_1, rec))
+        rec = _record(_REC_A, _ID_1, b"shared")
+        self.assertTrue(ward_store.store_put(_REC_A, ward_store.STORE_VERSION, _ID_1, rec))
 
         # ...and the twin finds it, because the store never saw the bytes that differ
         self.assertEqual(ward_store.store_get(twin, _full(_ID_1)), rec)
 
         # The ROOT table is not truncated, so the same pair is two different wallets there.
         ward_store.set_root(_WALLET_A, b"\x01" * 32, 1)
-        ward_store.set_root(twin, b"\x02" * 32, 2)
+        ward_store.set_root(root_twin, b"\x02" * 32, 2)
         self.assertEqual(ward_store.get_root(_WALLET_A), b"\x01" * 32)
-        self.assertEqual(ward_store.get_root(twin), b"\x02" * 32)
+        self.assertEqual(ward_store.get_root(root_twin), b"\x02" * 32)
 
     def test_the_byte_budget_binds_before_the_slots_do(self):
         """Big records run out of BYTES long before they run out of slots, and that is the point.
@@ -471,8 +475,8 @@ class TestWardStore(unittest.TestCase):
         stored = {}
         for i in range(ward_store.MAX_STORE_ENTRIES):
             ident = _identity(bytes([i]) * 4)
-            rec = _record(_WALLET_A, ident, big)
-            if not ward_store.store_put(_WALLET_A, ward_store.STORE_VERSION, ident, rec):
+            rec = _record(_REC_A, ident, big)
+            if not ward_store.store_put(_REC_A, ward_store.STORE_VERSION, ident, rec):
                 break
             stored[ident] = rec
 
@@ -481,7 +485,7 @@ class TestWardStore(unittest.TestCase):
         self.assertLessEqual(ward_store.store_bytes_used(), ward_store.MAX_STORE_BYTES)
 
         for ident, rec in stored.items():
-            self.assertEqual(ward_store.store_get(_WALLET_A, _full(ident)), rec)
+            self.assertEqual(ward_store.store_get(_REC_A, _full(ident)), rec)
 
     def test_a_replacement_pays_only_the_difference(self):
         """Otherwise a store near its budget could not shrink a record -- the write would be refused
@@ -490,14 +494,14 @@ class TestWardStore(unittest.TestCase):
         idents = []
         for i in range(ward_store.MAX_STORE_ENTRIES):
             ident = _identity(bytes([i]) * 4)
-            if not ward_store.store_put(_WALLET_A, ward_store.STORE_VERSION, ident, _record(_WALLET_A, ident, big)):
+            if not ward_store.store_put(_REC_A, ward_store.STORE_VERSION, ident, _record(_REC_A, ident, big)):
                 break
             idents.append(ident)
 
         # replacing one of them with the same size, at a budget that is already full
-        again = _record(_WALLET_A, idents[0], b"q" * (ward_store.MAX_VALUE_LEN - 1))
-        self.assertTrue(ward_store.store_put(_WALLET_A, ward_store.STORE_VERSION, idents[0], again))
-        self.assertEqual(ward_store.store_get(_WALLET_A, _full(idents[0])), again)
+        again = _record(_REC_A, idents[0], b"q" * (ward_store.MAX_VALUE_LEN - 1))
+        self.assertTrue(ward_store.store_put(_REC_A, ward_store.STORE_VERSION, idents[0], again))
+        self.assertEqual(ward_store.store_get(_REC_A, _full(idents[0])), again)
 
     def test_a_longer_replacement_is_refused_when_it_no_longer_fits(self):
         """The same identity again with a BIGGER record, at a budget that cannot take the difference.
@@ -512,7 +516,7 @@ class TestWardStore(unittest.TestCase):
         idents = []
         for i in range(ward_store.MAX_STORE_ENTRIES):
             ident = _identity(bytes([i]) * 4)
-            if not ward_store.store_put(_WALLET_A, ward_store.STORE_VERSION, ident, _record(_WALLET_A, ident, big)):
+            if not ward_store.store_put(_REC_A, ward_store.STORE_VERSION, ident, _record(_REC_A, ident, big)):
                 break
             idents.append(ident)
 
@@ -520,26 +524,26 @@ class TestWardStore(unittest.TestCase):
         # into that quite legitimately -- the refusal being tested only happens at the brim.
         free = ward_store.MAX_STORE_BYTES - ward_store.store_bytes_used()
         filler = _identity(b"fill")
-        overhead = len(_record(_WALLET_A, filler, b""))
+        overhead = len(_record(_REC_A, filler, b""))
         self.assertTrue(
-            ward_store.store_put(_WALLET_A, ward_store.STORE_VERSION, filler, _record(_WALLET_A, filler, b"f" * (free - overhead - 10))
+            ward_store.store_put(_REC_A, ward_store.STORE_VERSION, filler, _record(_REC_A, filler, b"f" * (free - overhead - 10))
             )
         )
         self.assertLess(ward_store.MAX_STORE_BYTES - ward_store.store_bytes_used(), 100)
 
         first = idents[0]
-        before = ward_store.store_get(_WALLET_A, _full(first))
-        longer = _record(_WALLET_A, first, big + b"q" * 100)
+        before = ward_store.store_get(_REC_A, _full(first))
+        longer = _record(_REC_A, first, big + b"q" * 100)
         self.assertGreater(len(longer), len(before))
 
-        self.assertFalse(ward_store.store_put(_WALLET_A, ward_store.STORE_VERSION, first, longer))
-        self.assertEqual(ward_store.store_get(_WALLET_A, _full(first)), before)
+        self.assertFalse(ward_store.store_put(_REC_A, ward_store.STORE_VERSION, first, longer))
+        self.assertEqual(ward_store.store_get(_REC_A, _full(first)), before)
         self.assertLessEqual(ward_store.store_bytes_used(), ward_store.MAX_STORE_BYTES)
 
         # ...and it succeeds once something else makes room
-        ward_store.store_delete(_WALLET_A, _full(filler))
-        self.assertTrue(ward_store.store_put(_WALLET_A, ward_store.STORE_VERSION, first, longer))
-        self.assertEqual(ward_store.store_get(_WALLET_A, _full(first)), longer)
+        ward_store.store_delete(_REC_A, _full(filler))
+        self.assertTrue(ward_store.store_put(_REC_A, ward_store.STORE_VERSION, first, longer))
+        self.assertEqual(ward_store.store_get(_REC_A, _full(first)), longer)
 
     def test_a_record_past_the_cap_is_refused(self):
         """The capacity guarantee is per RECORD, not per value.
@@ -549,11 +553,11 @@ class TestWardStore(unittest.TestCase):
         """
         # A legal value at its own maximum, and a legal identifier -- 200 bytes is well inside the
         # 0xFFFF the framing allows. Only their SUM is past the record cap, which is the point.
-        huge = _record(_WALLET_A, _identity(b"x" * 200), b"v" * ward_store.MAX_VALUE_LEN)
+        huge = _record(_REC_A, _identity(b"x" * 200), b"v" * ward_store.MAX_VALUE_LEN)
         self.assertGreater(len(huge), ward_store.MAX_RECORD_LEN)
         with self.assertRaises(ValueError):
             ward_store.store_put(
-                _WALLET_A, ward_store.STORE_VERSION, _identity(b"x" * 200), huge
+                _REC_A, ward_store.STORE_VERSION, _identity(b"x" * 200), huge
             )
 
     def test_operands_are_checked(self):
@@ -566,7 +570,7 @@ class TestWardStore(unittest.TestCase):
             with self.assertRaises(ValueError):
                 ward_store.store_find(bad, _ID_1)
         with self.assertRaises(ValueError):
-            ward_store.store_find(_WALLET_A, b"")
+            ward_store.store_find(_REC_A, b"")
 
     def test_an_unreadable_record_is_findable_by_slot_and_removable(self):
         """The other half of the frozen header: a record whose IDENTITY cannot be parsed.
@@ -576,18 +580,18 @@ class TestWardStore(unittest.TestCase):
         are dependable. Without a by-slot handle such a record would hold its slot forever, which is
         the state the erase rule forbids.
         """
-        rec = bytearray(_record(_WALLET_A, _ID_1))
+        rec = bytearray(_record(_REC_A, _ID_1))
         rec[0] = 0x7F  # a version this build knows nothing about
         from storage import common
 
         common.set(common.APP_WARD_DRAFT, 0x40, bytes(rec))
 
-        self.assertEqual(ward_store.store_find_unreadable(_WALLET_A), 0)
+        self.assertEqual(ward_store.store_find_unreadable(_REC_A), 0)
         # ...and not another wallet's problem
-        self.assertIsNone(ward_store.store_find_unreadable(_WALLET_B))
+        self.assertIsNone(ward_store.store_find_unreadable(_REC_B))
 
         ward_store.store_delete_slot(0)
-        self.assertIsNone(ward_store.store_find_unreadable(_WALLET_A))
+        self.assertIsNone(ward_store.store_find_unreadable(_REC_A))
 
     def test_a_root_write_reports_whether_it_landed(self):
         """A full root store REFUSES, and says so, rather than silently doing nothing.
@@ -656,27 +660,27 @@ class TestWardStore(unittest.TestCase):
         Settlement may move a newer queued change's base up when this claim landed, which is only
         right for the SAME entry; another entry can take the slot only after it was freed.
         """
-        rec = _record(_WALLET_A, _ID_1, pending=True)
-        self.assertTrue(ward_store.store_put(_WALLET_A, ward_store.STORE_VERSION, _ID_1, rec))
-        slot = ward_store.store_find(_WALLET_A, [(ward_store.STORE_VERSION, _ID_1)])
+        rec = _record(_REC_A, _ID_1, pending=True)
+        self.assertTrue(ward_store.store_put(_REC_A, ward_store.STORE_VERSION, _ID_1, rec))
+        slot = ward_store.store_find(_REC_A, [(ward_store.STORE_VERSION, _ID_1)])
         claim = ward_store.claim_encode(_WALLET_A, slot, 7, b"\xa1" * 32, b"\xa2" * 32)
         self.assertTrue(ward_store.claim_put(claim))
 
         # replacing the record in place keeps both the slot and the claim
-        again = _record(_WALLET_A, _ID_1, payload=b"newer", pending=True)
-        self.assertTrue(ward_store.store_put(_WALLET_A, ward_store.STORE_VERSION, _ID_1, again))
+        again = _record(_REC_A, _ID_1, payload=b"newer", pending=True)
+        self.assertTrue(ward_store.store_put(_REC_A, ward_store.STORE_VERSION, _ID_1, again))
         self.assertIsNotNone(ward_store.claim_find(_WALLET_A, slot))
 
         # freeing the slot, by either delete, takes the claim with it
-        ward_store.store_delete(_WALLET_A, [(ward_store.STORE_VERSION, _ID_1)])
+        ward_store.store_delete(_REC_A, [(ward_store.STORE_VERSION, _ID_1)])
         self.assertIsNone(ward_store.claim_find(_WALLET_A, slot))
 
         self.assertTrue(
             ward_store.store_put(
-                _WALLET_A, ward_store.STORE_VERSION, _ID_2, _record(_WALLET_A, _ID_2)
+                _REC_A, ward_store.STORE_VERSION, _ID_2, _record(_REC_A, _ID_2)
             )
         )
-        slot = ward_store.store_find(_WALLET_A, [(ward_store.STORE_VERSION, _ID_2)])
+        slot = ward_store.store_find(_REC_A, [(ward_store.STORE_VERSION, _ID_2)])
         self.assertTrue(
             ward_store.claim_put(
                 ward_store.claim_encode(_WALLET_A, slot, 7, b"\xa1" * 32, b"\xa2" * 32)

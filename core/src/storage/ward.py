@@ -56,6 +56,16 @@ def _check_wallet_id(wallet_id: bytes) -> None:
         raise ValueError  # wallet_id must be exactly _WALLET_ID_LEN bytes
 
 
+# The offline store's records name their wallet as the Mini WARD cache does, by its wallet id
+# (`keys.derive_store_wallet_id`, 32 bytes); roots, settings and claims keep WARD's own.
+RECORD_WALLET_ID_LEN = const(32)
+
+
+def _check_record_wallet_id(wallet_id: bytes) -> None:
+    if len(wallet_id) != RECORD_WALLET_ID_LEN:
+        raise ValueError  # a record's wallet_id must be exactly RECORD_WALLET_ID_LEN bytes
+
+
 # --- root slots: wallet_id(16) || root(32) || counter(4) [|| timestamp(8)] -----------
 # The timestamp is the one the WM signed for the adopted head. A slot written before it was kept
 # has none, and reads as None.
@@ -213,8 +223,9 @@ MAX_STORE_BYTES = const(6144)
 STORE_VERSION = const(5)  # the full form: the identity is in the record
 STORE_VERSION_COMPACT = const(6)  # the identity is replaced by a 16-byte hash of it
 
-# The full form tags records with wallet_id[:8], as the Mini WARD cache does; the tag authorises
-# nothing (storage.c gates on the PIN). The compact form's name is a hash over wallet_id, so it has
+# The full form tags records with wallet_id[:8] -- the Mini WARD cache's wallet id and tag, so the
+# same wallet carries the same tag in both stores; the tag authorises nothing (storage.c gates on
+# the PIN). The compact form's name is a hash over wallet_id, so it has
 # no tag and cannot be enumerated.
 _STORE_WALLET_ID_LEN = const(8)
 
@@ -233,7 +244,7 @@ STORE_PREFIX_LEN = const(9)
 
 def store_prefix(wallet_id: bytes, version: int = STORE_VERSION) -> bytes:
     """The fixed header for `version`: version || wallet_id[:8], or just version when compact."""
-    _check_wallet_id(wallet_id)
+    _check_record_wallet_id(wallet_id)
     if version == STORE_VERSION_COMPACT:
         return bytes([version])
     if version != STORE_VERSION:
@@ -263,7 +274,7 @@ def _headed() -> "list[tuple[int, bytes]]":
 def store_find(wallet_id: bytes, candidates: "list[tuple[int, bytes]]") -> int | None:
     """This wallet's slot for any `(version, key)` candidate, or None. Matches version, wallet and
     key, never the key alone: the same identifier under another passphrase is another wallet's."""
-    if len(wallet_id) != _WALLET_ID_LEN or not candidates:
+    if len(wallet_id) != RECORD_WALLET_ID_LEN or not candidates:
         raise ValueError  # a record is always named by a wallet and at least one key
     for _version, key in candidates:
         if not key:
@@ -376,7 +387,7 @@ def store_write_slot(index: int, record: bytes) -> None:
 def store_list(wallet_id: bytes) -> "list[tuple[int, bytes]]":
     """Every full-header slot of THIS wallet as (slot, record), whatever its version; compact
     records carry no tag and cannot be listed."""
-    _check_wallet_id(wallet_id)
+    _check_record_wallet_id(wallet_id)
     return [(i, rec) for i, rec in _headed() if _has_tag(rec, wallet_id)]
 
 

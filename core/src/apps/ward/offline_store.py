@@ -94,13 +94,13 @@ async def _candidates(
     """Both names an entry can be stored under, full form first."""
     from storage.ward import STORE_VERSION, STORE_VERSION_COMPACT
 
-    from .keys import derive_wallet_id, wallet_entry
+    from .keys import derive_store_wallet_id, wallet_entry
 
     return [
         (STORE_VERSION, identity_block(key_type, app_id, identifier)),
         (
             STORE_VERSION_COMPACT,
-            wallet_entry(await derive_wallet_id(), app_id, identifier, key_type),
+            wallet_entry(await derive_store_wallet_id(), app_id, identifier, key_type),
         ),
     ]
 
@@ -262,9 +262,9 @@ async def get(
     """(status, entry). CORRUPT never degrades to MISS, and nothing here ever deletes."""
     from storage import ward as ward_store
 
-    from .keys import derive_wallet_id
+    from .keys import derive_store_wallet_id
 
-    wallet_id = await derive_wallet_id()
+    wallet_id = await derive_store_wallet_id()
     slot = ward_store.store_find(
         wallet_id, await _candidates(key_type, app_id, identifier)
     )
@@ -294,7 +294,7 @@ def ensure_storable(
     pending: bool = False,
     offered: bool = False,
     compact: bool = False,
-    wallet_id: bytes = bytes(16),
+    wallet_id: bytes = bytes(32),
     base: "int | None" = None,
 ) -> bytes:
     """The record, or raise if it would not fit -- called before a screen, so one is never shown
@@ -328,9 +328,9 @@ async def put(
     from storage import ward as ward_store
     from trezor.wire import DataError
 
-    from .keys import derive_wallet_id
+    from .keys import derive_store_wallet_id
 
-    wallet_id = await derive_wallet_id()
+    wallet_id = await derive_store_wallet_id()
     record = ensure_storable(
         key_type, app_id, identifier, value, pending, offered, compact, wallet_id, base
     )
@@ -346,11 +346,11 @@ async def named(key_type: str, app_id: str, identifier: bytes) -> bool:
     entry apart from a miss that `get` reports CORRUPT because ANOTHER record is unreadable."""
     from storage import ward as ward_store
 
-    from .keys import derive_wallet_id
+    from .keys import derive_store_wallet_id
 
     return (
         ward_store.store_find(
-            await derive_wallet_id(), await _candidates(key_type, app_id, identifier)
+            await derive_store_wallet_id(), await _candidates(key_type, app_id, identifier)
         )
         is not None
     )
@@ -360,10 +360,10 @@ async def erase(key_type: str, app_id: str, identifier: bytes) -> None:
     """Remove a record. THE CALLER MUST ALREADY HOLD THE USER'S CONFIRMATION."""
     from storage import ward as ward_store
 
-    from .keys import derive_wallet_id
+    from .keys import derive_store_wallet_id
 
     ward_store.store_delete(
-        await derive_wallet_id(), await _candidates(key_type, app_id, identifier)
+        await derive_store_wallet_id(), await _candidates(key_type, app_id, identifier)
     )
 
 
@@ -372,9 +372,9 @@ async def erase_unreadable() -> bool:
     already hold the user's confirmation."""
     from storage import ward as ward_store
 
-    from .keys import derive_wallet_id
+    from .keys import derive_store_wallet_id
 
-    index = ward_store.store_find_unreadable(await derive_wallet_id())
+    index = ward_store.store_find_unreadable(await derive_store_wallet_id())
     if index is None:
         return False
     ward_store.store_delete_slot(index)
@@ -386,10 +386,10 @@ async def list_entries() -> "list[StoredEntry]":
     skipped, never deleted."""
     from storage import ward as ward_store
 
-    from .keys import derive_wallet_id
+    from .keys import derive_store_wallet_id
 
     out = []
-    for slot, record in ward_store.store_list(await derive_wallet_id()):
+    for slot, record in ward_store.store_list(await derive_store_wallet_id()):
         if not _known(record):
             continue
         try:
