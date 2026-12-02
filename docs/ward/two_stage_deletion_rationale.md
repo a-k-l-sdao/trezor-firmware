@@ -106,6 +106,7 @@ Under one-step deletion, adding a temporary label at 5 → 6 and deleting it at 
 
 To retain all conflict-safety guarantees while bounding long-term storage growth:
 
+- **MVP1 one-step delete:** Before the offline queue exists (MVP2), a delete removes the leaf in one step without a tombstone, as `WardDeleteEntry` does today: no queued edit can exist for a lost `C_leaf` to hide. Stage 1 and the gated Stage 2 apply from MVP2, when the queue arrives.
 - **Default user delete (`Stage 1`):** Suite UI, Connect, and external HWI wallets execute all standard user deletions as **Stage 1 Tombstones** (`F4.5`), whether online or queued offline (`F10`).
 - **Compaction / permanent erasure (`Stage 2`):** Stage 2 Full Purge is reserved for explicit user-initiated *"Purge deleted entry permanently"* actions or periodic online maintenance in `SYNCED_FRESH` once active devices of the wallet have synchronized past the tombstone's `C_leaf`.
 - **Accepted post-purge boundary (`F4.5`):** Once Stage 2 physically collapses the tombstone's trie node, its `C_leaf` is intentionally removed from the current root (an accepted trade-off if a long-dormant Trezor held an unoffered offline edit from before the tombstone was created and purged). Historical encrypted records in Evolu remain unaffected unless separately pruned via owner rotation.
