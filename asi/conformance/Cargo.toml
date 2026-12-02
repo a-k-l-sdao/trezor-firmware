@@ -1,0 +1,21 @@
+[package]
+name = "asi-conformance"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+crypto = { git = "https://github.com/F1R3FLY-io/f1r3node-rust", rev = "ffa56387df1980434d0cd1f7576ca8e366de1881" }
+models = { git = "https://github.com/F1R3FLY-io/f1r3node-rust", rev = "ffa56387df1980434d0cd1f7576ca8e366de1881" }
+rholang = { git = "https://github.com/F1R3FLY-io/f1r3node-rust", rev = "ffa56387df1980434d0cd1f7576ca8e366de1881" }
+shared = { git = "https://github.com/F1R3FLY-io/f1r3node-rust", rev = "ffa56387df1980434d0cd1f7576ca8e366de1881" }
+bip32 = "0.5.3"
+hex = "0.4"
+num-bigint = "0.4"
+pbkdf2 = { version = "0.12", features = ["hmac"] }
+prost = "0.14"
+rholang-parser = { git = "https://github.com/F1R3FLY-io/rholang-rs", rev = "3487b7e68ecadced76ab3e3d8c0881b2ef5b2661" }
+sha2 = "0.10"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+validated = "1.0.0"

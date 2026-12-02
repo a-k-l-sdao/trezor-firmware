@@ -1,0 +1,6 @@
+# The pinned node depends on `gxhash`, which refuses to build unless the AES
+# and SSE2 intrinsics are enabled. These flags are set here (rather than in a
+# shell wrapper) so `cargo run` and CI agree. They are x86-64 specific; the
+# harness is a host-only tool and never ships to the device.
+[build]
+rustflags = ["-C", "target-feature=+aes,+sse2"]
