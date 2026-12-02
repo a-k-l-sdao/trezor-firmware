@@ -38,6 +38,7 @@ on one page here.
     --help                    Show this message and exit.
 
   Commands:
+    asi                ASI Chain commands.
     benchmark          Benchmark commands.
     ble                BLE commands.
     btc                Bitcoin and Bitcoin-like coins commands.
@@ -65,6 +66,27 @@ on one page here.
     usb-reset          Perform USB reset on stuck devices.
     version            Show version of trezorctl/trezorlib.
     wait-for-emulator  Wait until Trezor Emulator comes up.
+
+ASI Chain commands.
+~~~~~~~~~~~~~~~~~~~
+
+.. code::
+
+  trezorctl asi --help
+
+.. code::
+
+  Usage: trezorctl asi [OPTIONS] COMMAND [ARGS]...
+
+    ASI Chain commands.
+
+  Options:
+    --help  Show this message and exit.
+
+  Commands:
+    get-address     Get ASI vault address.
+    get-public-key  Get the uncompressed deployer public key (hex).
+    sign-transfer   Sign an ASI transfer.
 
 Benchmark commands.
 ~~~~~~~~~~~~~~~~~~~

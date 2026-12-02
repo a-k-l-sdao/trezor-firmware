@@ -39,6 +39,7 @@ from . import (
     PassphraseSource,
     SessionIdentifier,
     TrezorConnection,
+    asi,
     benchmark,
     ble,
     btc,
@@ -425,6 +426,7 @@ def wait_for_emulator(obj: TrezorConnection, timeout: float) -> None:
 # Basic coin functions
 #
 
+cli.add_command(asi.cli)
 cli.add_command(btc.cli)
 cli.add_command(cardano.cli)
 cli.add_command(crypto.cli)
