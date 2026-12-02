@@ -37,17 +37,17 @@ standard [F7](f7-rollback-batching.md) transitions (with or without a WARD Manag
    only when named by the host.
 2. **Proof & conflict resolution (`has_verified_base = false`):** Untouched `v1` records carry
    implicit `base_counter = 0, has_verified_base = false`. Against the trusted root (`F4.2`/`F4.3`):
-   - **Absent (or tombstone):** Pack into `F7.2` transition (`2.5 KiB` policies pack as $n = 1$
-     within the $\ge 3.2\text{ KiB}$ flush budget; smaller records batch up to $8$).
+   - **Absent (or tombstone):** Pack into `F7.2` transition (`2.5 KiB` policies pack as n = 1
+     within the ≥ 3.2 KiB flush budget; smaller records batch up to 8).
    - **Matching active type & value:** Settle immediately to `v2 pinned_copy` without a write.
    - **Differing active value:** Prompt on Trezor to **Publish Local**, **Keep Published**, or
      **Defer** (ensuring two devices with identical BIP-388 policies converge silently, while
      diverging edits require user choice).
 3. **Lazy slot upgrade & migration completion (`F10.2`):** When a `v1` record is first **offered**
    (`F7.2`) or **settled** (`F7.3`), firmware atomically promotes that single `APP_WARD` slot from
-   `v1` to `v2` (`F10.1`). Migration completion tracking follows the selected `F10.2` design option
-   (**Option A:** sticky `flags.migrated` bit set on settlement; **Option B:** zero remaining `v1`
-   records in wallet scope).
+   `v1` to `v2` (`F10.1`). Migration completion tracking follows the `F10.2` design: a sticky
+   `flags.migrated` bit set on settlement, or completion derived from zero remaining `v1` records
+   in wallet scope.
 
 ## Pre-Migration Backups & Power-Loss Safety
 

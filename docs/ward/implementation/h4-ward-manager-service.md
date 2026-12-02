@@ -55,8 +55,8 @@ scalars, all-zero signatures, and `"WARD MVP STEP v1"` tags) **before** comparin
    leaves active write session untouched, and signs current register step bound to `caller_nonce`.
 4. **Advance (`commit` or `revert`):** Under row lock:
    - First verify active session (`generation` match) and `"WARD WM STEP v1" || T_body || device_nonce`
-     signature, plus step bounds ($1 \le \Delta \le 8$ for `commit`; $\Delta == 1$ for `revert`,
-     where `T_body` carries `wm_pred -> succ`, i.e., $N_{\text{wm}} \to N_{\text{wm}} + 1$).
+     signature, plus step bounds (1 ≤ Δ ≤ 8 for `commit`; Δ == 1 for `revert`,
+     where `T_body` carries `wm_pred -> succ`, i.e., `N_wm → N_wm + 1`).
    - **Idempotent retry check (`H4.6`):** If `req.pred == reg.pred && req.succ == reg.head` (even if
      `session.closed_by_revert == true` from that exact revert), commit nothing and return a freshly
      signed acceptance receipt.

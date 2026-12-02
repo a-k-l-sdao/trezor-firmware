@@ -29,7 +29,7 @@ reconstructs verified tries, stores records before publication, and supplies pro
 | `att.pred == stored_head` or matches `pending_revert_tag` | Single-link reconciliation (`F6.4`) |
 | `N_wm > M` and local Evolu builds `N_wm -> M` | Paged backwards chain walk (`F5.2`, newest first) |
 | `N_wm > M` and Evolu lacks links in `M..N_wm` | Deliver live `att` (`ROUND_ATTESTED`), report explicit `missing_records(from, to)`—never send bogus single-step reconcile; offer `F7.4` Attested Revert on user request |
-| WM unreachable (`Option 8A`) | Report `wm_unreachable` (device keeps `M`); run cached catch-up **only** on explicit caller/UI action |
+| WM unreachable | Report `wm_unreachable` (device keeps `M`); run cached catch-up **only** on explicit caller/UI action |
 | Lost WM predecessor race (`conflict`) | Sync to winning WM head (reclaiming superseded device claims), then re-flush device queue (`F7.2`) |
 | `WM_FORKED` (`N_wm >= M`, diverged roots) | Locate device branch by exact `(stored_counter, stored_root)` and serve two-branch LCA rejoin (`F7.5`) |
 | `WM_BEHIND` (`N_wm < M` or `unregistered`) | Stream two-pass roll-forward (`F7.5`, enrolling `0 -> 0` first when `unregistered`) |
@@ -39,7 +39,7 @@ reconstructs verified tries, stores records before publication, and supplies pro
 - **Sync (`H5.1`):** Fetch WM `challenge` -> `start_sync` on Trezor -> `open_session` on WM (running
   initial `enrol` first only when `stored_counter == 0`). Persist the returned WM receipt and drive
   the matching route from the table above. Distinguish `wm_unavailable` (network/5xx/rate-limit)
-  from `conflict` or `refusal`. Never auto-fallback to cached catch-up (`Option 8A`) so users never
+  from `conflict` or `refusal`. Never auto-fallback to cached catch-up so users never
   mistake dated session reads for live state.
 - **Store before publish (`H5.2`):** Verify Trezor built atop `wardd`'s rebuilt head, replay sealed
   changes to confirm `to_root`, write the Evolu row durably, call WM `advance`, store the WM
@@ -59,7 +59,7 @@ reconstructs verified tries, stores records before publication, and supplies pro
 - **Rejoin & two-pass roll-forward (`H5.5`):** Match the device's diverged branch in Evolu by exact
   `(stored_counter, stored_root)` (ignoring dead lost-race rows at the same counter with other
   roots) to find LCA `K`. For `WM_BEHIND`, stream Pass 1 (`start -> K` with WM receipts + `K -> stored_head`
-  `K_auth` tail if $K < \text{stored\_counter}$), then stream Pass 2 within the **same** active WM
+  `K_auth` tail if `K < stored_counter`), then stream Pass 2 within the **same** active WM
   session (`H4.7`), submitting `enrol 0 -> 0` (if `unregistered`) followed by each re-signed step,
   then run a live sync.
 - **Advisory vs. device-verified status (`H5.6`):** Report `host_view` (rebuilt head, newest WM
