@@ -59,6 +59,15 @@ def _flags(pending: bool, offered: bool) -> int:
     return (FLAG_PENDING if pending else 0) | (FLAG_OFFERED if offered else 0)
 
 
+def _le16(data: bytes, error: str) -> bytes:
+    """`len(data)` in two little-endian bytes, then `data`: the Mini WARD cache's key framing."""
+    from trezor.wire import DataError
+
+    if len(data) > 0xFFFF:
+        raise DataError(error)
+    return len(data).to_bytes(2, "little") + data
+
+
 def _known(record: bytes) -> bool:
     from storage.ward import STORE_VERSION, STORE_VERSION_COMPACT
 
@@ -66,18 +75,17 @@ def _known(record: bytes) -> bool:
 
 
 def identity_block(key_type: str, app_id: str, identifier: bytes) -> bytes:
-    """The canonical, length-prefixed bytes a record is found by:
+    """The canonical bytes a record is found by, framed as the Mini WARD cache frames its app and
+    key -- the app being the WARD app with the key type as its subscope:
 
-    len8(key_type) || key_type || len8(app_id) || app_id || len16(identifier) || identifier
+    len8(app) || app || len16le(identifier) || identifier
+        where app = len8(app_id) || app_id || len8(key_type) || key_type
     """
     from .codec import lp
 
     too_long = "WARD: key_type or app_id too long to store"
-    return (
-        lp(1, key_type.encode(), too_long)
-        + lp(1, app_id.encode(), too_long)
-        + lp(2, identifier, "WARD: identifier too long to store")
-    )
+    app = lp(1, app_id.encode(), too_long) + lp(1, key_type.encode(), too_long)
+    return lp(1, app, too_long) + _le16(identifier, "WARD: identifier too long to store")
 
 
 async def _candidates(
@@ -110,17 +118,25 @@ def encode_record(
 ) -> bytes:
     """The canonical bytes of one record -- the only encoder, so an unchanged refresh is a no-op.
 
-    prefix || (identity_block | wallet_entry(16)) || flags(1) || len16(value) || value
-           [|| base(4B BE)]   -- a queued change's base counter; the value's length prefix
-                                 makes the optional tail unambiguous
-    """
-    from storage.ward import STORE_VERSION, STORE_VERSION_COMPACT, store_prefix
+    prefix || (identity_block | wallet_entry(16)) || flags(1) [|| base(4B BE)] || value
 
-    from .codec import lp, u32
+    The value is the rest of the record, as in the Mini WARD cache. A queued change's base counter
+    comes before it, present when `FLAG_BASE` is set.
+    """
+    from storage.ward import (
+        FLAG_BASE,
+        STORE_VERSION,
+        STORE_VERSION_COMPACT,
+        store_prefix,
+    )
+    from trezor.wire import DataError
+
+    from .codec import u32
     from .keys import wallet_entry
 
     # the value is checked before the name, as it always was
-    value_field = lp(2, value, "WARD: value too long to store")
+    if len(value) > 0xFFFF:
+        raise DataError("WARD: value too long to store")
     if compact:
         version = STORE_VERSION_COMPACT
         name = wallet_entry(wallet_id, app_id, identifier, key_type)
@@ -128,18 +144,20 @@ def encode_record(
         version = STORE_VERSION
         name = identity_block(key_type, app_id, identifier)
 
+    flags = _flags(pending, offered) | (0 if base is None else FLAG_BASE)
     return (
         store_prefix(wallet_id, version)
         + name
-        + bytes([_flags(pending, offered)])
-        + value_field
+        + bytes([flags])
         + (b"" if base is None else u32(base))
+        + value
     )
 
 
 def _read_name(record: bytes) -> tuple:
     """A Reader positioned at the flags byte, and the record's identity (None when compact)."""
     from storage.ward import STORE_VERSION_COMPACT, store_key_off
+    from trezor.wire import DataError
 
     from .codec import Reader
     from .keys import WALLET_ENTRY_LEN
@@ -148,7 +166,12 @@ def _read_name(record: bytes) -> tuple:
     if record[0] == STORE_VERSION_COMPACT:
         r.take(WALLET_ENTRY_LEN)
         return r, None
-    return r, (r.lp(1).decode(), r.lp(1).decode(), r.lp(2))
+    app = Reader(r.lp(1))
+    app_id, key_type = app.lp(1).decode(), app.lp(1).decode()
+    if not app.done():
+        raise DataError("WARD: trailing bytes in record app")
+    identifier = r.take(int.from_bytes(r.take(2), "little"))
+    return r, (key_type, app_id, identifier)
 
 
 def _parse(
@@ -160,19 +183,14 @@ def _parse(
 ) -> StoredEntry:
     """Bytes back to a StoredEntry, or raise. A compact record takes the caller's identity (empty
     when enumerating)."""
-    from storage.ward import FLAG_OFFERED, FLAG_PENDING
-    from trezor.wire import DataError
+    from storage.ward import FLAG_BASE, FLAG_OFFERED, FLAG_PENDING
 
     r, name = _read_name(record)
     if name is not None:
         key_type, app_id, identifier = name
     flags = r.uint(1)
-    value = r.lp(2)
-    base = None
-    if len(record) - r.off == 4:
-        base = r.uint(4)
-    if not r.done():
-        raise DataError("WARD: trailing bytes in record")
+    base = r.uint(4) if flags & FLAG_BASE else None
+    value = record[r.off :]
 
     return StoredEntry(
         key_type=key_type if key_type is not None else "",
@@ -216,7 +234,10 @@ def _set_base(entry: StoredEntry, base: int) -> None:
 
     if entry.slot is None or entry.base is None:
         raise ValueError  # only a listed record that carries a base can have it moved
-    ward_store.store_write_slot(entry.slot, entry.raw[:-4] + u32(base))
+    off = _flags_off(entry.raw) + 1  # the base follows the flags
+    ward_store.store_write_slot(
+        entry.slot, entry.raw[:off] + u32(base) + entry.raw[off + 4 :]
+    )
 
 
 async def _set_flags(entry: StoredEntry, pending: bool, offered: bool) -> None:
@@ -227,9 +248,11 @@ async def _set_flags(entry: StoredEntry, pending: bool, offered: bool) -> None:
         raise ValueError  # only a record that came from `list_entries` can be flipped
 
     off = _flags_off(entry.raw)
+    # FLAG_BASE says what follows the flags, so it is kept
+    kept = entry.raw[off] & ward_store.FLAG_BASE
     ward_store.store_write_slot(
         entry.slot,
-        entry.raw[:off] + bytes([_flags(pending, offered)]) + entry.raw[off + 1 :],
+        entry.raw[:off] + bytes([kept | _flags(pending, offered)]) + entry.raw[off + 1 :],
     )
 
 

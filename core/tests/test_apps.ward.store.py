@@ -14,14 +14,10 @@ def _identity(identifier, key_type=b"address", app_id=b"btc"):
     storage layer's slot behaviour, and it treats an identity as opaque bytes -- which is exactly
     the contract `store_find` documents.
     """
-    return (
-        bytes([len(key_type)])
-        + key_type
-        + bytes([len(app_id)])
-        + app_id
-        + len(identifier).to_bytes(2, "big")
-        + identifier
-    )
+    # the Mini WARD cache's framing: len8(app) || app || len16le(key) || key, the WARD app
+    # carrying the key type as its subscope
+    app = bytes([len(app_id)]) + app_id + bytes([len(key_type)]) + key_type
+    return bytes([len(app)]) + app + len(identifier).to_bytes(2, "little") + identifier
 
 
 _ID_1 = _identity(b"addr1")
@@ -40,11 +36,11 @@ def _record(wallet_id, identity, payload=b"value", pending=False):
     slot behaviour, and importing the encoder would make a change to the record format able to
     break these tests for reasons that have nothing to do with what they assert.
     """
+    # the value is the rest of the record, as in the Mini WARD cache
     return (
         ward_store.store_prefix(wallet_id)
         + identity
         + bytes([0x01 if pending else 0x00])
-        + len(payload).to_bytes(2, "big")
         + payload
     )
 
@@ -271,7 +267,6 @@ class TestWardStore(unittest.TestCase):
             ward_store.store_prefix(_WALLET_A, ward_store.STORE_VERSION_COMPACT)
             + entry_hash  # no wallet tag: the hash already commits to wallet_id
             + b"\x01"
-            + len(b"v").to_bytes(2, "big")
             + b"v"
         )
         full = _record(_WALLET_A, _ID_1, b"w")
@@ -300,7 +295,7 @@ class TestWardStore(unittest.TestCase):
         )
 
         # ENUMERATION SEES ONLY THE FULL FORM: a compact record carries nothing that says whose it
-        # is, which is exactly the seven bytes it saves. Neither is mistaken for unreadable.
+        # is, which is exactly the eight bytes it saves. Neither is mistaken for unreadable.
         self.assertEqual(len(ward_store.store_list(_WALLET_A)), 1)
         self.assertIsNone(ward_store.store_find_unreadable(_WALLET_A))
 
@@ -424,7 +419,6 @@ class TestWardStore(unittest.TestCase):
             ward_store.store_prefix(_WALLET_A, ward_store.STORE_VERSION_COMPACT)
             + mine
             + b"\x01"
-            + (1).to_bytes(2, "big")
             + b"v"
         )
         self.assertTrue(
@@ -439,18 +433,19 @@ class TestWardStore(unittest.TestCase):
                 _WALLET_B, [(ward_store.STORE_VERSION_COMPACT, theirs)]
             )
         )
-        # ...and the record is only 25 bytes: version, name, flags, len16, value
-        self.assertEqual(len(rec), 1 + 16 + 1 + 2 + 1)
+        # ...and the record is only 19 bytes: version, name, flags, value
+        self.assertEqual(len(rec), 1 + 16 + 1 + 1)
 
     def test_the_stored_wallet_tag_is_truncated_and_that_is_deliberate(self):
-        """Records key on the FIRST 7 BYTES of wallet_id; root slots keep all 16.
+        """Records key on the FIRST 8 BYTES of wallet_id, as the Mini WARD cache does; root slots
+        keep all 16.
 
-        So two wallets whose ids agree on those 7 bytes would share records -- which is the trade the
-        truncation makes, at ~4e-16 across 8 wallets, for a tag that only has to tell one wallet's
+        So two wallets whose ids agree on those 8 bytes would share records -- which is the trade the
+        truncation makes, at ~1.5e-18 across 8 wallets, for a tag that only has to tell one wallet's
         records from another's on this device. Asserted rather than left implicit: a reader who finds
         this surprising should find it DOCUMENTED, not discover it from a mixed-up label.
         """
-        twin = _WALLET_A[:7] + b"\xff" * 9  # differs from _WALLET_A only past the truncation
+        twin = _WALLET_A[:8] + b"\xff" * 8  # differs from _WALLET_A only past the truncation
         self.assertNotEqual(twin, _WALLET_A)
 
         rec = _record(_WALLET_A, _ID_1, b"shared")

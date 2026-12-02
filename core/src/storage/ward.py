@@ -208,25 +208,31 @@ MAX_VALUE_LEN = const(1024)  # room for a BIP-388 wallet policy, not just a labe
 MAX_RECORD_LEN = const(1152)  # a value plus the identity framing around it
 MAX_STORE_BYTES = const(6144)
 
-STORE_VERSION = const(3)  # the full form: the identity is in the record
-STORE_VERSION_COMPACT = const(4)  # the identity is replaced by a 16-byte hash of it
+# Versions 0 and 1 are the Mini WARD cache's (`core/embed/rust/src/ward/store.rs`); 3 and 4 were
+# this store's earlier forms, now read as unreadable.
+STORE_VERSION = const(5)  # the full form: the identity is in the record
+STORE_VERSION_COMPACT = const(6)  # the identity is replaced by a 16-byte hash of it
 
-# The full form tags records with wallet_id[:7], which authorises nothing (storage.c gates on the PIN).
-# The compact form's name is a hash over wallet_id, so it has no tag and cannot be enumerated.
-_STORE_WALLET_ID_LEN = const(7)
+# The full form tags records with wallet_id[:8], as the Mini WARD cache does; the tag authorises
+# nothing (storage.c gates on the PIN). The compact form's name is a hash over wallet_id, so it has
+# no tag and cannot be enumerated.
+_STORE_WALLET_ID_LEN = const(8)
 
 FLAG_PENDING = const(0x01)  # a local write that has not been published yet
 FLAG_OFFERED = const(0x02)  # ...and it has been handed to a host this side of a reconcile
+FLAG_BASE = const(0x04)  # the record carries the stored counter it was queued at
 
-# FROZEN HEADER across versions: version(1) || wallet_id(7) || identity, so a build that cannot
-# parse a newer record can still find it for the user to erase.
+# FROZEN HEADER across versions, the Mini WARD cache's: version(1) || wallet_id(8) || name, so a
+# build that cannot parse a newer record can still find it for the user to erase. The full form's
+# name continues as that cache's does, len8(app) || app || len16le(key) || key; the body after it
+# is the version's own.
 _STORE_ID_OFF = const(1)
-STORE_KEY_OFF = const(8)  # where the identity begins
-STORE_PREFIX_LEN = const(8)
+STORE_KEY_OFF = const(9)  # where the name begins
+STORE_PREFIX_LEN = const(9)
 
 
 def store_prefix(wallet_id: bytes, version: int = STORE_VERSION) -> bytes:
-    """The fixed header for `version`: version || wallet_id[:7], or just version when compact."""
+    """The fixed header for `version`: version || wallet_id[:8], or just version when compact."""
     _check_wallet_id(wallet_id)
     if version == STORE_VERSION_COMPACT:
         return bytes([version])
