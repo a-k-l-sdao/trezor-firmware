@@ -44,30 +44,30 @@ Coexist `v1` (`F1.1`) and `v2` records inside `APP_WARD` (`0x05`), keyed by prot
 ### 1. Lazy `v1 -> v2` Upgrade & Sticky Migration Completion (`F8`)
 
 Because `v1` lacks `flags` (`offered`, `pinned_copy`), offering or settling an `F8` record must
-promote that slot to `v2` while preserving passive boot invariance. Two design options govern
-tracking per-wallet `F8` migration completion:
+promote that slot to `v2` while preserving passive boot invariance. Two designs can track
+per-wallet `F8` migration completion:
 
-| Option | Mechanism | Trade-offs |
+| Design | Mechanism | Trade-offs |
 | --- | --- | --- |
-| **Option A (Explicit sticky `migrated` bit — Recommended)** | Set `flags.migrated = 1` when a `v1` (or restored `v1` backup) record settles into `v2 pinned_copy`; preserve `migrated` across flag rewrites and clear it if replaced by a new user edit. | Distinguishes migrated Mini WARD policies from ordinary WARD `pinned_copy` entries; allows UI/device to report exact count of replicated policies even after later offline edits exist. |
-| **Option B (Derived completion, no `migrated` bit)** | Omit `bit 5`; once per-wallet replication is enabled, report migration complete iff zero `v1` records remain in that wallet's scope. | Saves 1 flag bit and state-preservation rule, because every `v1` slot upgrades to `v2` upon offer/settlement; cannot distinguish migrated pins from newly created WARD pins later. |
+| **Sticky `migrated` bit** | Set `flags.migrated = 1` when a `v1` (or restored `v1` backup) record settles into `v2 pinned_copy`; preserve `migrated` across flag rewrites and clear it if replaced by a new user edit. | Distinguishes migrated Mini WARD policies from ordinary WARD `pinned_copy` entries; allows UI/device to report exact count of replicated policies even after later offline edits exist. |
+| **Derived completion (no `migrated` bit)** | Omit `bit 5`; once per-wallet replication is enabled, report migration complete iff zero `v1` records remain in that wallet's scope. | Saves 1 flag bit and state-preservation rule, because every `v1` slot upgrades to `v2` upon offer/settlement; cannot distinguish migrated pins from newly created WARD pins later. |
 
 ### 2. Pool Sizing & `2.5 KiB` BIP-388 Policy Transport Budget (`F1.3` vs `F7.2`)
 
 `F1.3` permits records up to **`2,560` bytes** (`8 KiB` total across `32` slots). To ensure `F8` and
 `F7.2` can always publish max-sized BIP-388 policies:
 
-- **Transport framing requirement:** `F7.2`'s single-reply flush payload cap **must be $\ge 3,200$
+- **Transport framing requirement:** `F7.2`'s single-reply flush payload cap **must be ≥ 3,200
   bytes** (`2,560 B` plaintext + AEAD framing + `sealed_identity` + transition metadata) so the
-  mandatory "always fit the first record" invariant holds for `2.5 KiB` policies (packing $n = 1$
-  for large policies and up to $n = 8$ for short address labels).
+  mandatory "always fit the first record" invariant holds for `2.5 KiB` policies (packing n = 1
+  for large policies and up to n = 8 for short address labels).
 - **Pool expansion option:** Consider raising total `APP_WARD` budget from `8 KiB / 32 slots` to
   `16 KiB / 64 slots` on Trezor Safe 3/5/7 flash layouts so BIP-388 policies do not starve address
   label queueing.
 
 ## F10.3 Implement durable claim journal
 
-Reserve a dedicated fixed-capacity table in `APP_WARD` ($\ge 16$ claims, supporting at least two
+Reserve a dedicated fixed-capacity table in `APP_WARD` (≥ 16 claims, supporting at least two
 8-item batches or multi-wallet offers) holding:
 `(wallet_id_prefix: [u8; 8], slot_idx: u16be, claimed_write_counter: u32be, wallet_tag: [u8; 32], generation: u32be)`.
 

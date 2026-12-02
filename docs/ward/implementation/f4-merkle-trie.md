@@ -50,11 +50,11 @@ Verify inclusion of an encrypted entry against a trusted root before opening its
 ([lookup](../ward_leaf_encryption.md#lookup-filtered-listing-and-post-revert-provenance)).
 
 - **Proof layout & validation:** A proof is a leaf-to-root array of
-  `(split_bit: u8, sibling_hash: [u8; 32])` elements ($0..256$ elements). Before decrypting:
+  `(split_bit: u8, sibling_hash: [u8; 32])` elements (0..256 elements). Before decrypting:
   1. Validate `sealed_content` framing (`0x01` scheme byte, 12 B nonce, 16 B tag) and byte bounds.
   2. Verify `split_bit` values **strictly decrease** along the leaf-to-root array
-     ($\text{proof}[0].\text{split\_bit} > \text{proof}[1].\text{split\_bit} > \dots > \text{proof}[k-1].\text{split\_bit}$,
-     each in $0..255$, inherently capping length at 256 elements).
+     (`proof[0].split_bit > proof[1].split_bit > … > proof[k-1].split_bit`,
+     each in 0..255, inherently capping length at 256 elements).
   3. Derive `entry_key` internally on the device, compute the leaf hash (`F4.1`), fold upward
      placing the running hash on `left` (`0`) or `right` (`1`) according to `entry_key[split_bit]`,
      and compare against the trusted root in constant time. Decrypt only upon an exact match.
@@ -85,7 +85,7 @@ data**.
   collisions).
 - **Verification rules:** Accept absence iff:
   1. `witness_key != target_key`,
-  2. `proof` is well-formed per `F4.2` ($0..255$ elements; $0$ elements valid for a single-leaf
+  2. `proof` is well-formed per `F4.2` (0..255 elements; 0 elements valid for a single-leaf
      trie),
   3. `target_key[b] == witness_key[b]` at every `split_bit b` in `proof`, and
   4. `Leaf(witness_key, witness_value_digest)` folds via `proof` to the trusted root.
@@ -103,12 +103,12 @@ the durable head (for an unallocated wallet slot at counter `0`, initialize the 
 - **Update (membership proven via `F4.2`, including overwriting an active value or a tombstone):**
   Fold `Leaf(new_key, new_digest)` upward along the identical `proof` path.
 - **Insert into non-empty trie (absence proven via `F4.3` witness):**
-  1. Compute `splice_bit = first_diff_bit(new_key, witness_key)` ($0..255$).
-  2. Fold all lower witness proof elements with $\text{split\_bit} > \text{splice\_bit}$ (deeper
+  1. Compute `splice_bit = first_diff_bit(new_key, witness_key)` (0..255).
+  2. Fold all lower witness proof elements with `split_bit > splice_bit` (deeper
      toward the witness leaf) into a single witness subtree hash.
   3. Join `Leaf(new_key, new_digest)` and that witness subtree into a new branch at `splice_bit`,
      ordered by `new_key[splice_bit]`.
-  4. Fold all remaining upper witness proof elements ($\text{split\_bit} < \text{splice\_bit}$)
+  4. Fold all remaining upper witness proof elements (`split_bit < splice_bit`)
      upward to obtain the successor root.
 - **Transition lifecycle:** All edits (including queued tombstone deletes) enter the unified
   offline queue ([F10](f10-offline-queue.md), [F7.1](f7-rollback-batching.md)) and are sealed with
