@@ -55,8 +55,8 @@ replaces the previous one of the same model.
 
 | Build | Command | Used by |
 | --- | --- | --- |
-| Connect build | `xtask_draft build firmware --emulator -m T3T1 -p test --frozen false` | unit tests, most device tests |
-| Stack build | `xtask_draft build firmware --emulator -m T3W1 -p test-live`, or for `--model T3T1` the T3T1 one with `--benchmark` (WARD needs AES-GCM, which a codec v1 build has only with it) | the stack |
+| Connect build | `xtask_draft build firmware --emulator -m T3T1 -p test --frozen false --ward` | unit tests, most device tests |
+| Stack build | `xtask_draft build firmware --emulator -m T3W1 -p test-live --ward`, or for `--model T3T1` the same with `-m T3T1` (`--ward` compiles in the WARD module, `trezorward`, and the AES-GCM WARD seals leaves with) | the stack |
 | Service build | the same, plus `--enable-ward-service-channel` | `tests/device_tests/ward/test_ward_service_*` |
 | THP service build | `-m T3W1` and `--enable-ward-service-channel --ward-service-thp` | `tests/device_tests/thp/*`, with `EMU=core/build/artifacts/T3W1/firmware-emu` |
 | MVP build (no WM) | the connect build, plus `--ward-without-wm` | tests marked `ward_wm("without")`; every other WARD test skips |

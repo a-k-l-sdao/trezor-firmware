@@ -77,11 +77,11 @@ ROLES = {
 _EMULATOR_KEEP = re.compile(r"apps\.ward|\bWard[A-Z]|\bward_|Emulator ready")
 
 
-# How to build each model's emulator for the stack: debuglink, non-frozen, and AES-GCM, which WARD
-# seals leaves with. THP builds have it; a codec v1 build has it only with `--benchmark`.
+# How to build each model's emulator for the stack: debuglink, non-frozen, and `--ward`, which
+# compiles in the WARD module (`trezorward`, the Rust trie) and the AES-GCM WARD seals leaves with.
 _BUILD = {
-    "T3W1": "xtask build firmware --emulator -m T3W1 -p test-live",
-    "T3T1": "xtask build firmware --emulator -m T3T1 -p test-live --benchmark",
+    "T3W1": "xtask build firmware --emulator -m T3W1 -p test-live --ward",
+    "T3T1": "xtask build firmware --emulator -m T3T1 -p test-live --ward",
 }
 
 
