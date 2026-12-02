@@ -92,6 +92,8 @@ jobs:
     needs: emulator
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd  # actions/checkout@v6.0.2
+        with:
+          submodules: recursive  # uv sync in the environment action needs vendor/
       - uses: ./.github/actions/environment
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # actions/cache@v6.1.0
         with:
@@ -127,6 +129,8 @@ jobs:
     timeout-minutes: 120  # cold debug build of casper tests on a 4-core runner
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd  # actions/checkout@v6.0.2
+        with:
+          submodules: recursive  # uv sync in the environment action needs vendor/
       - uses: ./.github/actions/environment
       - name: Clone pinned f1r3node-rust
         run: |
