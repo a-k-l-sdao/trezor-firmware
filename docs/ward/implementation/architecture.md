@@ -35,6 +35,7 @@ flowchart LR
 
     subgraph Cloud["Suite Sync service"]
         WM["WARD Manager"]
+        KMS["Key Management Service (KMS)<br/>Manager's Ed25519 signing key"]
         Relay[("Evolu relay")]
         QM["Quota Manager"]
     end
@@ -46,6 +47,7 @@ flowchart LR
     wardd <-->|"4 order & attest"| WM
     wardd <-->|"5 replicate WARD records"| Relay
     SyncClient -->|"6 fund WARD owner"| QM
+    WM -->|"sign attestation"| KMS
     QM -.->|"admits funded owners"| Relay
     SyncClient -.->|"Suite's own data"| Relay
 
