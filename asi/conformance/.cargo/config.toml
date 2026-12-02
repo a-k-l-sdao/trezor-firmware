@@ -4,3 +4,8 @@
 # harness is a host-only tool and never ships to the device.
 [build]
 rustflags = ["-C", "target-feature=+aes,+sse2"]
+
+# Build output lives outside the firmware checkout so repo-wide linters
+# (yamllint, ruff, ...) never scan generated build files. Relative to
+# asi/conformance/, i.e. next to the repository root.
+target-dir = "../../../.asi-conformance-target"

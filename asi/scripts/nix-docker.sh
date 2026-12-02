@@ -24,7 +24,7 @@ exec docker run --rm -i "${TTY[@]}" --network host \
     -w "$REPO_ROOT" \
     -e HOME=/root -e ASI_CMD="$CMD" -e NIX_SHELL_ARGS="${NIX_SHELL_ARGS:-}" \
     -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" -e REPO_ROOT="$REPO_ROOT" \
-    -e TREZOR_PATH -e TESTOPTS -e PYTEST_TIMEOUT -e TREZOR_PROFILE_DIR -e TREZOR_UDP_PORT \
+    -e TREZOR_PATH -e TESTOPTS -e ASI_CONFORMANCE_OUT -e PYTEST_TIMEOUT -e TREZOR_PROFILE_DIR -e TREZOR_UDP_PORT \
     "$IMAGE" bash -c '
         git config --global --add safe.directory "*"
         grep -q "^sandbox" /etc/nix/nix.conf 2>/dev/null || echo "sandbox = false" >> /etc/nix/nix.conf

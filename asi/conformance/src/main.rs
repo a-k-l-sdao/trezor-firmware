@@ -37,6 +37,8 @@ const ASI_COIN_TYPE: u32 = 9999;
 /// hold funds.
 const TEST_MNEMONIC: &str = "all all all all all all all all all all all all";
 
+/// Public testnet shard ID (live `/api/status` and operator network notes,
+/// 2026-12-02). The firmware allowlist displays it as "ASI Testnet".
 const TESTNET_SHARD_ID: &str = "root";
 const TESTNET_MIN_PHLO_PRICE: u64 = 100_000_000_000;
 const TESTNET_MAX_PHLO_LIMIT: i64 = 20_000_000;

@@ -323,12 +323,14 @@ apart from Ethereum app keys (see the threat model).
 | `isReady` / `isReadOnly` | `true` / `true` |
 | `latestBlockNumber` | `49627` (point-in-time) |
 
-Endpoints (operator-supplied network notes, 2026-12-02):
+Endpoints (operator-supplied network notes, 2026-12-02; the notes give the shard as `root`, matching
+`/api/status`). The firmware allowlist maps shard `root` to the display name "ASI Testnet":
 
 - Read API: `https://rpc.testnet.asichain.io`
 - Write API: `https://rpc.testnet.asichain.io/validator`
 - Submit a signed deploy: `POST https://rpc.testnet.asichain.io/validator/api/deploy`
 - Explorer: `https://explorer.testnet.asichain.io/`
+- Indexer HTTP: `https://explorer.testnet.asichain.io/api/`
 - Indexer GraphQL: `https://explorer.testnet.asichain.io/v1/graphql`
 - Faucet: `https://faucet.testnet.asichain.io/`
 - Wallet: `https://wallet.testnet.asichain.io`
