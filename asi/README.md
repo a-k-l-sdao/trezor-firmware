@@ -1,7 +1,7 @@
 # ASI Chain support for Trezor firmware — work area
 
 Status: **Phase A done; Phase B (firmware app, host library/CLI, tests on every Core model
-emulator) done; CI workflow added; testnet E2E written but not run (no operator mnemonic yet).
+emulator) done; CI workflow added; public testnet E2E passed (emulator-signed transfer finalized, 2026-12-02).
 Unaudited prototype — nothing here is production ready.**
 
 This directory holds everything that would not belong in an upstream Trezor pull request:
@@ -29,7 +29,7 @@ its signing, serialization and admission code match the pin (`docs/protocol.md` 
 - Fork of `trezor/trezor-firmware` with `origin` → fork and `upstream` → Trezor; `gh` defaults to
   the fork. Tracking issues: [#1 testnet revision (closed)](https://github.com/a-k-l-sdao/trezor-firmware/issues/1),
   [#2 SLIP-44 placeholder](https://github.com/a-k-l-sdao/trezor-firmware/issues/2),
-  [#3 testnet E2E blocker](https://github.com/a-k-l-sdao/trezor-firmware/issues/3).
+  [#3 testnet E2E blocker (closed)](https://github.com/a-k-l-sdao/trezor-firmware/issues/3).
 - [`docs/protocol.md`](docs/protocol.md): verified protocol findings with citations.
 - [`docs/adr/0001-key-path-and-signing.md`](docs/adr/0001-key-path-and-signing.md) and
   [`docs/adr/0002-upstream-path.md`](docs/adr/0002-upstream-path.md).
@@ -85,12 +85,16 @@ Node-side checks:
   (`scripts/verify-input.py`): 68/68 as expected.
 - `scripts/node-template-check.sh`: passes on the `dev` pin and on the testnet commit `7d3455afe56d`.
 
+Public testnet (2026-12-02, `scripts/testnet-e2e`, T2T1 emulator): 0.001 ASI transfer signed on
+the emulator, accepted (HTTP 200) and finalized in block 51261, deploy ID
+`304402206c8170675e4473e75462c835526f7866f8aa50a2a97661e2d64a51fd138b3b1902200b52e97e0453cf6696d6de0135ac2d616c1267b8f186c857a6bd03165ad43f05`;
+balances changed by exactly one transfer plus 414,799 phlo. Details in
+[`docs/testnet-log.md`](docs/testnet-log.md).
+
 Known limitation: the label "ASI shard" is hard-coded English (no translation key exists).
 
 ## Not done yet
 
-- Testnet E2E: blocked on an operator-supplied `ASI_TESTNET_MNEMONIC` (task §7 allows no other key;
-  [fork issue #3](https://github.com/a-k-l-sdao/trezor-firmware/issues/3)).
 - Upstream workflows are not disabled on the fork: they register only after Actions runs.
 - Phase C (optional).
 
@@ -111,8 +115,7 @@ Known limitation: the label "ASI shard" is hard-coded English (no translation ke
 
 ## Next steps
 
-1. Operator: set `ASI_TESTNET_MNEMONIC` (locally, or as a fork secret for the manual workflow),
-   fund the printed address from the faucet, run `asi/scripts/testnet-e2e`.
-2. Decide on per-network key separation before any non-testnet `root` shard exists
+1. Decide on per-network key separation before any non-testnet `root` shard exists
    (`docs/threat-model.md` §5).
-3. Replace coin type 9999 once SLIP-44 assigns one (fork issue #2).
+2. Replace coin type 9999 once SLIP-44 assigns one (fork issue #2).
+3. Optional Phase C (arbitrary Rholang signing).

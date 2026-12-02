@@ -285,7 +285,7 @@ does something different.
 
 **Residual risk.** The testnet runs `f1r3node-rust@7d3455afe56d`, not the `dev` pin. The template
 check passes on that commit too (`protocol.md` §6.1; [issue #1](https://github.com/a-k-l-sdao/trezor-firmware/issues/1),
-closed), but only a testnet transfer proves it on the live network (blocked, issue #3).
+closed), and an emulator-signed transfer finalized on the live testnet on 2026-12-02 (`testnet-log.md`).
 
 ## Summary of residual risks
 
@@ -294,6 +294,6 @@ closed), but only a testnet transfer proves it on the live network (blocked, iss
 | 4 | `secp256k1:eth` lets an Ethereum-app personal message at an ASI path become an ASI deploy (prompt mode only) | important |
 | 5 | Shard `root` is generic; the signed preimage has no network ID | important |
 | 3 | Coin type 9999 is an unregistered placeholder | important (before production) |
-| 12 | Template not yet proven on the live testnet (node commit known and checked locally) | low |
+| 12 | Template proven on the live testnet once (one amount, one recipient state) | low |
 | 11 | Runtime transfer failures still charge phlo and do not fail the deploy | low (host UX) |
 | 10 | Emulator vs hardware memory | low |

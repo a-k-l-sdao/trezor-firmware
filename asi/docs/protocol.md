@@ -269,7 +269,9 @@ The exact text, with `{FROM}`, `{TO}` and `{AMOUNT}` as the only substitutions, 
   inclusion alone. These costs are far below the testnet `maxPhloLimit` of 20,000,000.
   Same test on the testnet's node commit `7d3455afe56d` (2026-12-02, `ASI_NODE_REV=...
   asi/scripts/node-template-check.sh`): passes, costs 416,702 / 218,756 / 219,825 (2 phlo less
-  each; cause not investigated).
+  each; cause not investigated). On the live testnet (2026-12-02) an emulator-signed transfer of
+  10^15 base units to an unregistered vault cost 414,799 phlo and finalized
+  (`docs/testnet-log.md`).
 
 ### 6.2 HTTP deploy body
 
@@ -380,10 +382,13 @@ DevNet reachability, shard, token and limits are **UNVERIFIED**.
 2. Does any other ASI component use a different derivation path at runtime (the SDK uses 60)?
 3. How should the placeholder coin type be replaced once SLIP-44 assigns one, and is migration
    of derived accounts required?
-4. Duplicate-deploy handling is now pinned in code (`409 duplicate_deploy`); confirm the same
-   response over HTTPS on testnet during Phase C.
+4. Duplicate deploys: the pinned source answers `409 duplicate_deploy`, but on 2026-12-02 the
+   public testnet answered a byte-identical resubmission of a finalized deploy with HTTP 200
+   ("Success!", same deploy ID). It did **not** execute twice: balances changed by exactly one
+   transfer (`docs/testnet-log.md`). Why the testnet does not answer 409 is not investigated.
 5. A phlo price below the node minimum is an admission failure reported as `illegal_argument`
    (`f1r3node-rust@ffa5638:node/src/rust/web/shared_handlers.rs:711`). Whether testnet enforces
-   exactly the reported `minPhloPrice` is **UNVERIFIED** until a testnet submission.
+   exactly the reported `minPhloPrice`: a deploy at exactly `minPhloPrice` (10^11) was accepted
+   and finalized on 2026-12-02; a deploy below it was not tried.
 6. `root` is the node's default shard name, so the shard ID does not identify the testnet (§5).
    Before any mainnet: per-network key separation or a network-specific shard name.
