@@ -67,6 +67,14 @@ mitigations.
     Allow devices stranded *above* M (9..10) or on lost local branches to adopt a live-attested,
     genesis-verified WM head after held confirmation.
 
+- **Lost unsynced tail in the MVP (Accepted MVP Gap, `F7.4`):** The MVP implements no reverts:
+  `F7.4` belongs to WARD3, and its simplified manual tail reset is optional in the MVP and left out
+  by default. If the host dies before Evolu uploaded transitions M+1..N that the Trezor already
+  adopted (`M_evolu < N_trezor`), the Trezor's head stays at N while every other host can rebuild
+  only M. Syncs and writes fail until the original host returns; the entries of the lost tail are
+  gone either way. The optional simplified `F7.4` (MVP Scenario 3) closes it with a held, local
+  reset to M at counter N + 1; otherwise it stays open until WARD3.
+
 ## 4. Emulator Tooling
 
 - **UDP service-channel port bound:** Use emulator base ports ≤ 65528 until the launcher
