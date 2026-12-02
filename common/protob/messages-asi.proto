@@ -1,0 +1,95 @@
+syntax = "proto2";
+package hw.trezor.messages.asi;
+
+// Sugar for easier handling in Java
+option java_outer_classname = "TrezorMessageAsi";
+option java_package = "com.satoshilabs.trezor.lib.protobuf";
+
+// ASI Chain (F1R3FLY, Rholang) deploy signing.
+//
+// The device builds the Rholang transfer term from a template compiled into the
+// firmware, serializes the node's DeployDataProto itself, hashes it with
+// Blake2b-256 and signs it with secp256k1 (DER, low-S). The host never supplies
+// a term for a transfer.
+//
+// Firmware protobuf has no int64: fields that are int64 on the node are uint64
+// here and the device rejects values above 2^63-1. Unbounded integers
+// (amount, phlo price) are minimal big-endian unsigned byte strings.
+
+/**
+ * Request: Ask the device for the uncompressed secp256k1 public key used as ASI deployer key
+ * @start
+ * @next AsiPublicKey
+ * @next Failure
+ */
+message AsiGetPublicKey {
+    repeated uint32 address_n = 1;   // BIP-32 path to derive the key from master node
+    optional bool show_display = 2;  // Optionally show on display before sending the result
+}
+
+/**
+ * Response: ASI deployer public key
+ * @end
+ */
+message AsiPublicKey {
+    required bytes public_key = 1;  // 65-byte uncompressed secp256k1 key (0x04 || X || Y)
+}
+
+/**
+ * Request: Ask the device for the ASI vault address of a path
+ * @start
+ * @next AsiAddress
+ * @next Failure
+ */
+message AsiGetAddress {
+    repeated uint32 address_n = 1;   // BIP-32 path to derive the key from master node
+    optional bool show_display = 2;  // Optionally show on display before sending the result
+    optional bool chunkify = 3;      // Display the address in chunks of 4 characters
+}
+
+/**
+ * Response: ASI vault address derived from the device seed
+ * @end
+ */
+message AsiAddress {
+    required string address = 1;  // Base58 vault address
+    optional bytes mac = 2;       // Address authentication code
+}
+
+/**
+ * Request: Ask the device to build and sign an ASI vault transfer deploy
+ * @start
+ * @next AsiSignedDeploy
+ * @next Failure
+ */
+message AsiSignTransfer {
+    repeated uint32 address_n = 1;                 // BIP-32 path of the sender key
+    required string shard_id = 2;                  // Shard ID, must be on the firmware allowlist
+    required string to = 3;                        // Recipient Base58 vault address
+    required bytes amount = 4;                     // Base units, minimal big-endian unsigned, 1 .. 2^256-1
+    required bytes phlo_price = 5;                 // Minimal big-endian unsigned, 0 .. 2^256-1 (empty = 0)
+    required uint64 phlo_limit = 6;                // 0 .. 2^63-1
+    required uint64 timestamp = 7;                 // Deploy timestamp in milliseconds, 0 .. 2^63-1
+    required uint64 valid_after_block_number = 8;  // 0 .. 2^63-1
+    optional uint64 expiration_timestamp = 9;      // Milliseconds, 1 .. 2^63-1; absent = no expiration
+    optional bool chunkify = 10;                   // Display addresses in chunks of 4 characters
+}
+
+/**
+ * Response: Signed deploy. Contains exactly the deploy fields the device signed,
+ * so the host submits the same bytes the user confirmed.
+ * @end
+ */
+message AsiSignedDeploy {
+    required bytes signature = 1;       // DER-encoded low-S secp256k1 signature (= deploy ID)
+    required bytes deployer = 2;        // 65-byte uncompressed public key
+    required string sig_algorithm = 3;  // Always "secp256k1"
+    required string term = 4;           // Rholang term built by the device
+    required uint64 timestamp = 5;
+    required bytes phlo_price = 6;      // Minimal big-endian unsigned
+    required uint64 phlo_limit = 7;
+    required uint64 valid_after_block_number = 8;
+    required string shard_id = 9;
+    optional uint64 expiration_timestamp = 10;
+    required string template_id = 11;  // e.g. "ASI_TRANSFER_TEMPLATE_V1"
+}

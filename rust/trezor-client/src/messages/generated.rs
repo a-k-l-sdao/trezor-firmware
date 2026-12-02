@@ -119,6 +119,16 @@ trezor_message_impl! {
     ExtAppResponse => MessageType_ExtAppResponse,
 }
 
+#[cfg(feature = "asi")]
+trezor_message_impl! {
+    AsiGetAddress => MessageType_AsiGetAddress,
+    AsiAddress => MessageType_AsiAddress,
+    AsiGetPublicKey => MessageType_AsiGetPublicKey,
+    AsiPublicKey => MessageType_AsiPublicKey,
+    AsiSignTransfer => MessageType_AsiSignTransfer,
+    AsiSignedDeploy => MessageType_AsiSignedDeploy,
+}
+
 #[cfg(feature = "bitcoin")]
 trezor_message_impl! {
     GetPublicKey => MessageType_GetPublicKey,

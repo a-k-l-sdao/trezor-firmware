@@ -32,6 +32,7 @@ mod generated {
         "bitcoin" => messages_bitcoin
         "ethereum" => messages_ethereum
         "ethereum" => messages_ethereum_eip712
+        "asi" => messages_asi
         "cardano" => messages_cardano
         "evolu" => messages_evolu
         "monero" => messages_monero

@@ -807,6 +807,12 @@ class MessageType(IntEnum):
     TronDelegateResourceContract = 2211
     TronUnDelegateResourceContract = 2212
     TronWithdrawBalance = 2213
+    AsiGetAddress = 9300
+    AsiAddress = 9301
+    AsiGetPublicKey = 9302
+    AsiPublicKey = 9303
+    AsiSignTransfer = 9304
+    AsiSignedDeploy = 9305
     BenchmarkListNames = 9100
     BenchmarkNames = 9101
     BenchmarkRun = 9102
@@ -823,6 +829,159 @@ class MessageType(IntEnum):
     ExtAppDataChunkAck = 9207
     ExtAppMessage = 9208
     ExtAppResponse = 9209
+
+
+class AsiGetPublicKey(protobuf.MessageType):
+    MESSAGE_WIRE_TYPE = 9302
+    FIELDS = {
+        1: protobuf.Field("address_n", "uint32", repeated=True, required=False, default=None),
+        2: protobuf.Field("show_display", "bool", repeated=False, required=False, default=None),
+    }
+
+    def __init__(
+        self,
+        *,
+        address_n: Sequence[int] | None = None,
+        show_display: bool | None = None,
+    ) -> None:
+        self.address_n: Sequence[int] = address_n if address_n is not None else []
+        self.show_display = show_display
+
+
+class AsiPublicKey(protobuf.MessageType):
+    MESSAGE_WIRE_TYPE = 9303
+    FIELDS = {
+        1: protobuf.Field("public_key", "bytes", repeated=False, required=True),
+    }
+
+    def __init__(
+        self,
+        *,
+        public_key: bytes,
+    ) -> None:
+        self.public_key = public_key
+
+
+class AsiGetAddress(protobuf.MessageType):
+    MESSAGE_WIRE_TYPE = 9300
+    FIELDS = {
+        1: protobuf.Field("address_n", "uint32", repeated=True, required=False, default=None),
+        2: protobuf.Field("show_display", "bool", repeated=False, required=False, default=None),
+        3: protobuf.Field("chunkify", "bool", repeated=False, required=False, default=None),
+    }
+
+    def __init__(
+        self,
+        *,
+        address_n: Sequence[int] | None = None,
+        show_display: bool | None = None,
+        chunkify: bool | None = None,
+    ) -> None:
+        self.address_n: Sequence[int] = address_n if address_n is not None else []
+        self.show_display = show_display
+        self.chunkify = chunkify
+
+
+class AsiAddress(protobuf.MessageType):
+    MESSAGE_WIRE_TYPE = 9301
+    FIELDS = {
+        1: protobuf.Field("address", "string", repeated=False, required=True),
+        2: protobuf.Field("mac", "bytes", repeated=False, required=False, default=None),
+    }
+
+    def __init__(
+        self,
+        *,
+        address: str,
+        mac: bytes | None = None,
+    ) -> None:
+        self.address = address
+        self.mac = mac
+
+
+class AsiSignTransfer(protobuf.MessageType):
+    MESSAGE_WIRE_TYPE = 9304
+    FIELDS = {
+        1: protobuf.Field("address_n", "uint32", repeated=True, required=False, default=None),
+        2: protobuf.Field("shard_id", "string", repeated=False, required=True),
+        3: protobuf.Field("to", "string", repeated=False, required=True),
+        4: protobuf.Field("amount", "bytes", repeated=False, required=True),
+        5: protobuf.Field("phlo_price", "bytes", repeated=False, required=True),
+        6: protobuf.Field("phlo_limit", "uint64", repeated=False, required=True),
+        7: protobuf.Field("timestamp", "uint64", repeated=False, required=True),
+        8: protobuf.Field("valid_after_block_number", "uint64", repeated=False, required=True),
+        9: protobuf.Field("expiration_timestamp", "uint64", repeated=False, required=False, default=None),
+        10: protobuf.Field("chunkify", "bool", repeated=False, required=False, default=None),
+    }
+
+    def __init__(
+        self,
+        *,
+        shard_id: str,
+        to: str,
+        amount: bytes,
+        phlo_price: bytes,
+        phlo_limit: int,
+        timestamp: int,
+        valid_after_block_number: int,
+        address_n: Sequence[int] | None = None,
+        expiration_timestamp: int | None = None,
+        chunkify: bool | None = None,
+    ) -> None:
+        self.address_n: Sequence[int] = address_n if address_n is not None else []
+        self.shard_id = shard_id
+        self.to = to
+        self.amount = amount
+        self.phlo_price = phlo_price
+        self.phlo_limit = phlo_limit
+        self.timestamp = timestamp
+        self.valid_after_block_number = valid_after_block_number
+        self.expiration_timestamp = expiration_timestamp
+        self.chunkify = chunkify
+
+
+class AsiSignedDeploy(protobuf.MessageType):
+    MESSAGE_WIRE_TYPE = 9305
+    FIELDS = {
+        1: protobuf.Field("signature", "bytes", repeated=False, required=True),
+        2: protobuf.Field("deployer", "bytes", repeated=False, required=True),
+        3: protobuf.Field("sig_algorithm", "string", repeated=False, required=True),
+        4: protobuf.Field("term", "string", repeated=False, required=True),
+        5: protobuf.Field("timestamp", "uint64", repeated=False, required=True),
+        6: protobuf.Field("phlo_price", "bytes", repeated=False, required=True),
+        7: protobuf.Field("phlo_limit", "uint64", repeated=False, required=True),
+        8: protobuf.Field("valid_after_block_number", "uint64", repeated=False, required=True),
+        9: protobuf.Field("shard_id", "string", repeated=False, required=True),
+        10: protobuf.Field("expiration_timestamp", "uint64", repeated=False, required=False, default=None),
+        11: protobuf.Field("template_id", "string", repeated=False, required=True),
+    }
+
+    def __init__(
+        self,
+        *,
+        signature: bytes,
+        deployer: bytes,
+        sig_algorithm: str,
+        term: str,
+        timestamp: int,
+        phlo_price: bytes,
+        phlo_limit: int,
+        valid_after_block_number: int,
+        shard_id: str,
+        template_id: str,
+        expiration_timestamp: int | None = None,
+    ) -> None:
+        self.signature = signature
+        self.deployer = deployer
+        self.sig_algorithm = sig_algorithm
+        self.term = term
+        self.timestamp = timestamp
+        self.phlo_price = phlo_price
+        self.phlo_limit = phlo_limit
+        self.valid_after_block_number = valid_after_block_number
+        self.shard_id = shard_id
+        self.template_id = template_id
+        self.expiration_timestamp = expiration_timestamp
 
 
 class BenchmarkListNames(protobuf.MessageType):

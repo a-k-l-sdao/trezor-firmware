@@ -408,6 +408,14 @@ enum MessageType {
     MessageType_TronUnDelegateResourceContract = 2212 [(wire_in) = true];
     MessageType_TronWithdrawBalance = 2213 [(wire_in) = true];
 
+    // Asi
+    MessageType_AsiGetAddress = 9300 [(wire_in) = true];
+    MessageType_AsiAddress = 9301 [(wire_out) = true];
+    MessageType_AsiGetPublicKey = 9302 [(wire_in) = true];
+    MessageType_AsiPublicKey = 9303 [(wire_out) = true];
+    MessageType_AsiSignTransfer = 9304 [(wire_in) = true];
+    MessageType_AsiSignedDeploy = 9305 [(wire_out) = true];
+
     // Benchmark
     MessageType_BenchmarkListNames = 9100 [(bitcoin_only) = true];
     MessageType_BenchmarkNames = 9101 [(bitcoin_only) = true];

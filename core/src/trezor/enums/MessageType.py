@@ -287,6 +287,12 @@ if not utils.BITCOIN_ONLY:
     TronDelegateResourceContract = 2211
     TronUnDelegateResourceContract = 2212
     TronWithdrawBalance = 2213
+    AsiGetAddress = 9300
+    AsiAddress = 9301
+    AsiGetPublicKey = 9302
+    AsiPublicKey = 9303
+    AsiSignTransfer = 9304
+    AsiSignedDeploy = 9305
     ExtAppLoad = 9200
     ExtAppLoaded = 9201
     ExtAppHeaderRequest = 9202

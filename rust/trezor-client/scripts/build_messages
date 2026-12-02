@@ -19,6 +19,7 @@ FEATURES = {
     "Bitcoin": "bitcoin",
     "Ethereum": "ethereum",
     #
+    "Asi": "asi",
     "Cardano": "cardano",
     "Evolu": "evolu",
     "Monero": "monero",

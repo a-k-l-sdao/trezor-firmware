@@ -79,6 +79,136 @@ if TYPE_CHECKING:
     from trezor.enums import TronResourceCode  # noqa: F401
     from trezor.enums import WordRequestType  # noqa: F401
 
+    class AsiGetPublicKey(protobuf.MessageType):
+        address_n: "list[int]"
+        show_display: "bool | None"
+
+        def __init__(
+            self,
+            *,
+            address_n: "list[int] | None" = None,
+            show_display: "bool | None" = None,
+        ) -> None:
+            pass
+
+        @classmethod
+        def is_type_of(cls, msg: Any) -> TypeGuard["AsiGetPublicKey"]:
+            return isinstance(msg, cls)
+
+    class AsiPublicKey(protobuf.MessageType):
+        public_key: "AnyBytes"
+
+        def __init__(
+            self,
+            *,
+            public_key: "AnyBytes",
+        ) -> None:
+            pass
+
+        @classmethod
+        def is_type_of(cls, msg: Any) -> TypeGuard["AsiPublicKey"]:
+            return isinstance(msg, cls)
+
+    class AsiGetAddress(protobuf.MessageType):
+        address_n: "list[int]"
+        show_display: "bool | None"
+        chunkify: "bool | None"
+
+        def __init__(
+            self,
+            *,
+            address_n: "list[int] | None" = None,
+            show_display: "bool | None" = None,
+            chunkify: "bool | None" = None,
+        ) -> None:
+            pass
+
+        @classmethod
+        def is_type_of(cls, msg: Any) -> TypeGuard["AsiGetAddress"]:
+            return isinstance(msg, cls)
+
+    class AsiAddress(protobuf.MessageType):
+        address: "str"
+        mac: "AnyBytes | None"
+
+        def __init__(
+            self,
+            *,
+            address: "str",
+            mac: "AnyBytes | None" = None,
+        ) -> None:
+            pass
+
+        @classmethod
+        def is_type_of(cls, msg: Any) -> TypeGuard["AsiAddress"]:
+            return isinstance(msg, cls)
+
+    class AsiSignTransfer(protobuf.MessageType):
+        address_n: "list[int]"
+        shard_id: "str"
+        to: "str"
+        amount: "AnyBytes"
+        phlo_price: "AnyBytes"
+        phlo_limit: "int"
+        timestamp: "int"
+        valid_after_block_number: "int"
+        expiration_timestamp: "int | None"
+        chunkify: "bool | None"
+
+        def __init__(
+            self,
+            *,
+            shard_id: "str",
+            to: "str",
+            amount: "AnyBytes",
+            phlo_price: "AnyBytes",
+            phlo_limit: "int",
+            timestamp: "int",
+            valid_after_block_number: "int",
+            address_n: "list[int] | None" = None,
+            expiration_timestamp: "int | None" = None,
+            chunkify: "bool | None" = None,
+        ) -> None:
+            pass
+
+        @classmethod
+        def is_type_of(cls, msg: Any) -> TypeGuard["AsiSignTransfer"]:
+            return isinstance(msg, cls)
+
+    class AsiSignedDeploy(protobuf.MessageType):
+        signature: "AnyBytes"
+        deployer: "AnyBytes"
+        sig_algorithm: "str"
+        term: "str"
+        timestamp: "int"
+        phlo_price: "AnyBytes"
+        phlo_limit: "int"
+        valid_after_block_number: "int"
+        shard_id: "str"
+        expiration_timestamp: "int | None"
+        template_id: "str"
+
+        def __init__(
+            self,
+            *,
+            signature: "AnyBytes",
+            deployer: "AnyBytes",
+            sig_algorithm: "str",
+            term: "str",
+            timestamp: "int",
+            phlo_price: "AnyBytes",
+            phlo_limit: "int",
+            valid_after_block_number: "int",
+            shard_id: "str",
+            template_id: "str",
+            expiration_timestamp: "int | None" = None,
+        ) -> None:
+            pass
+
+        @classmethod
+        def is_type_of(cls, msg: Any) -> TypeGuard["AsiSignedDeploy"]:
+            return isinstance(msg, cls)
+
     class BenchmarkListNames(protobuf.MessageType):
 
         @classmethod

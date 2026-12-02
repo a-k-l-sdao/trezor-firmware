@@ -146,6 +146,7 @@ MAKO_FILTERS = {
 }
 
 ALTCOIN_PREFIXES = (
+    "asi",
     "cardano",
     "ethereum",
     "fido",

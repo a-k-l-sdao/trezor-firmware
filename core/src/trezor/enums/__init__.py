@@ -744,6 +744,12 @@ if TYPE_CHECKING:
         TronDelegateResourceContract = 2211
         TronUnDelegateResourceContract = 2212
         TronWithdrawBalance = 2213
+        AsiGetAddress = 9300
+        AsiAddress = 9301
+        AsiGetPublicKey = 9302
+        AsiPublicKey = 9303
+        AsiSignTransfer = 9304
+        AsiSignedDeploy = 9305
         BenchmarkListNames = 9100
         BenchmarkNames = 9101
         BenchmarkRun = 9102
