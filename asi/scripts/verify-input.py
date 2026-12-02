@@ -14,6 +14,8 @@ import json
 import re
 import sys
 
+# Every tampered copy must fail signature verification specifically.
+SIG_ERROR = "Invalid signature"
 AMOUNT_RE = re.compile(r'("transfer", "[^"]+", )([0-9]+)(n?, \*key)')
 
 
@@ -21,7 +23,7 @@ def tampered(name: str, request: dict) -> list[dict]:
     out = []
     shard = copy.deepcopy(request)
     shard["data"]["shardId"] = shard["data"]["shardId"] + "x"
-    out.append({"name": f"{name}/tampered-shard", "expect_valid": False, "request": shard})
+    out.append({"name": f"{name}/tampered-shard", "expect_valid": False, "expect_error": SIG_ERROR, "request": shard})
 
     amount = copy.deepcopy(request)
     term, count = AMOUNT_RE.subn(
@@ -30,12 +32,20 @@ def tampered(name: str, request: dict) -> list[dict]:
     if count != 1:
         raise SystemExit(f"{name}: transfer amount not found in term")
     amount["data"]["term"] = term
-    out.append({"name": f"{name}/tampered-amount", "expect_valid": False, "request": amount})
+    out.append({"name": f"{name}/tampered-amount", "expect_valid": False, "expect_error": SIG_ERROR, "request": amount})
 
     limit = copy.deepcopy(request)
-    limit["data"]["phloLimit"] = limit["data"]["phloLimit"] + 1
+    # Lower the limit (raise it only from 0) so the amount check still passes
+    # and the node rejects on the signature, not on validate_amounts.
+    old = limit["data"]["phloLimit"]
+    limit["data"]["phloLimit"] = old - 1 if old > 0 else 1
     out.append(
-        {"name": f"{name}/tampered-phlo-limit", "expect_valid": False, "request": limit}
+        {
+            "name": f"{name}/tampered-phlo-limit",
+            "expect_valid": False,
+            "expect_error": SIG_ERROR,
+            "request": limit,
+        }
     )
     return out
 

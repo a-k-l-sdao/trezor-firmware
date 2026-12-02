@@ -225,51 +225,53 @@ def main() -> int:
 
     try:
         final = wait_finalized(deploy_id)
-    except E2EError as e:
+        block = final.get("latest_block_hash")
+
+        # Balances are read at the last finalized block; allow a few polls.
+        deadline = time.monotonic() + 120
+        while True:
+            recipient_after = balance(recipient)
+            sender_after = balance(sender)
+            if recipient_after - recipient_before == TRANSFER:
+                break
+            if time.monotonic() > deadline:
+                raise E2EError(
+                    f"recipient balance changed by {recipient_after - recipient_before}, "
+                    f"expected {TRANSFER}"
+                )
+            time.sleep(POLL_INTERVAL)
+        spent = sender_before - sender_after
+        if not TRANSFER <= spent <= TRANSFER + max_fee:
+            raise E2EError(f"sender spent {spent}, expected {TRANSFER}..{TRANSFER + max_fee}")
+
+        resend_code, resend_body = submit(request)
+        print(f"resubmit -> {resend_code} {str(resend_body)[:200]}")
+
         append_log(
-            f"## {now} — not finalized\n\n- Commit: `{commit}`\n- Deploy ID: `{deploy_id}`\n"
-            f"- Submit: HTTP {status_code}\n- Error: `{str(e)[:200]}`\n"
+            f"## {now} — finalized\n\n"
+            f"- Commit: `{commit}`, emulator model `{ctx.model.internal_name}`\n"
+            f"- Sender `{sender}` → recipient `{recipient}`, {TRANSFER} base units "
+            f"(0.001 ASI); phloPrice {min_price}, phloLimit {PHLO_LIMIT}, "
+            f"validAfterBlockNumber {height}\n"
+            f"- Deploy ID: `{deploy_id}`\n"
+            f"- Block: `{block}`\n"
+            f"- Explorer: {EXPLORER} (search the deploy ID)\n"
+            f"- Sender balance {sender_before} → {sender_after} (spent {spent}); "
+            f"recipient {recipient_before} → {recipient_after}\n"
+            f"- Resubmitting the same body: HTTP {resend_code} "
+            f"`{str(resend_body)[:120]}`\n"
+            f"- Submissions this run: {submissions}\n"
+        )
+        print(f"OK deploy {deploy_id}")
+        return 0
+    except Exception as e:
+        # Anything after submission is logged with the deploy ID, then re-raised.
+        append_log(
+            f"## {now} — failed after submission\n\n- Commit: `{commit}`\n"
+            f"- Deploy ID: `{deploy_id}`\n- Submit: HTTP {status_code}\n"
+            f"- Error: `{type(e).__name__}: {str(e)[:200]}`\n"
         )
         raise
-    block = final.get("latest_block_hash")
-
-    # Balances are read at the last finalized block; allow a few polls.
-    deadline = time.monotonic() + 120
-    while True:
-        recipient_after = balance(recipient)
-        sender_after = balance(sender)
-        if recipient_after - recipient_before == TRANSFER:
-            break
-        if time.monotonic() > deadline:
-            raise E2EError(
-                f"recipient balance changed by {recipient_after - recipient_before}, "
-                f"expected {TRANSFER}"
-            )
-        time.sleep(POLL_INTERVAL)
-    spent = sender_before - sender_after
-    if not TRANSFER <= spent <= TRANSFER + max_fee:
-        raise E2EError(f"sender spent {spent}, expected {TRANSFER}..{TRANSFER + max_fee}")
-
-    resend_code, resend_body = submit(request)
-    print(f"resubmit -> {resend_code} {str(resend_body)[:200]}")
-
-    append_log(
-        f"## {now} — finalized\n\n"
-        f"- Commit: `{commit}`, emulator model `{ctx.model.internal_name}`\n"
-        f"- Sender `{sender}` → recipient `{recipient}`, {TRANSFER} base units "
-        f"(0.001 ASI); phloPrice {min_price}, phloLimit {PHLO_LIMIT}, "
-        f"validAfterBlockNumber {height}\n"
-        f"- Deploy ID: `{deploy_id}`\n"
-        f"- Block: `{block}`\n"
-        f"- Explorer: {EXPLORER} (search the deploy ID)\n"
-        f"- Sender balance {sender_before} → {sender_after} (spent {spent}); "
-        f"recipient {recipient_before} → {recipient_after}\n"
-        f"- Resubmitting the same body: HTTP {resend_code} "
-        f"`{str(resend_body)[:120]}`\n"
-        f"- Submissions this run: {submissions}\n"
-    )
-    print(f"OK deploy {deploy_id}")
-    return 0
 
 
 if __name__ == "__main__":

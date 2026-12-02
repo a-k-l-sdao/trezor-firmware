@@ -26,8 +26,6 @@ _ADDRESS_MAX_CHARS = const(64)
 
 _SHARD_ID_MAX_LEN = const(64)
 
-# Shard IDs compiled into the firmware with their display names. The public
-# testnet uses shard "root" (asi/docs/protocol.md §8.1).
 # Shards signable under strict safety checks. The device cannot tell networks
 # apart: "root" is the node's default shard name (defaults.conf `shard-name`),
 # used by the ASI testnet but also by any default-configured network. The UI

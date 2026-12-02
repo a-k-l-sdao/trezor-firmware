@@ -858,6 +858,12 @@ fn verify_requests(path: &str) -> bool {
             .get("expect_valid")
             .and_then(|v| v.as_bool())
             .unwrap_or(true);
+        // Optional: the rejection must contain this text, so a case cannot
+        // pass by failing for an unrelated reason.
+        let expect_error = value
+            .get("expect_error")
+            .and_then(|v| v.as_str())
+            .map(str::to_string);
         let request = match value.get("request") {
             Some(request) => request.clone(),
             None => value.clone(),
@@ -866,7 +872,11 @@ fn verify_requests(path: &str) -> bool {
             Ok(request) => request.to_signed().map(|_| ()).map_err(|e| e.to_string()),
             Err(error) => Err(format!("not a node DeployRequest: {error}")),
         };
-        let pass = outcome.is_ok() == expect_valid;
+        let pass = outcome.is_ok() == expect_valid
+            && match (&outcome, &expect_error) {
+                (Err(error), Some(expected)) => error.contains(expected.as_str()),
+                _ => true,
+            };
         ok &= pass;
         println!(
             "{} {label}: {}",
