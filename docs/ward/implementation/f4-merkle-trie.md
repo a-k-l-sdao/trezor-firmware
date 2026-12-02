@@ -122,7 +122,15 @@ the durable head (for an unallocated wallet slot at counter `0`, initialize the 
 ## F4.5 Implement two-stage deletion (tombstone and full purge)
 
 Support conflict-safe logical deletion alongside explicit trie-node removal so intervening edits
-remain visible to `C_leaf` conflict checks (`F7.2`) until intentionally purged:
+remain visible to `C_leaf` conflict checks (`F7.2`) until intentionally purged.
+
+**MVP1: one-step delete.** Before the offline queue exists (it comes with MVP2, `F10`), a delete
+removes the leaf through its proof in one step, without a tombstone, as `WardDeleteEntry` does
+today. No queued edit can exist yet whose conflict a lost `C_leaf` would hide. From MVP2 deletes
+follow the two stages below; the purge's condition without the WARD Manager, in place of
+`SYNCED_FRESH`, is open.
+
+The two stages:
 
 1. **Stage 1 — Tombstone delete (logical delete, offline-queueable):**
    - Replaces an active entry with a sealed `leaf_content` carrying `entry_type = "tombstone"`,
