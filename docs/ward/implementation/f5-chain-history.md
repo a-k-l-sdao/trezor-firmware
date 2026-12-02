@@ -12,14 +12,14 @@ head; only a wallet device holding the seed can authorize a valid transition.
 
 - **Clarified counter & revert semantics (`u32be`):** All counters are unsigned 32-bit big-endian
   integers (`u32be`, checked against `u32::MAX` overflow).
-  - A `commit` advances the counter by its exact change count ($1 \le \Delta \le 8$).
-  - A `revert` advances the **WARD Manager counter by exactly $+1$** ($N_{\text{wm}} \to N_{\text{wm}} + 1$,
+  - A `commit` advances the counter by its exact change count (1 ≤ Δ ≤ 8).
+  - A `revert` advances the **WARD Manager counter by exactly +1** (`N_wm → N_wm + 1`,
     so `to_counter - from_counter == 1` in the MVP transition wire format), while restoring an
-    earlier verified `root_M` ($M < N_{\text{wm}}$). Consequently, the **effective counter jump**
-    between the restored historical state $M$ (or an approving device's `stored_counter`) and the
-    new head $N_{\text{wm}} + 1$ is **unbounded** ($N_{\text{wm}} + 1 - M \ge 1$; e.g., reverting to
-    $M = 8$ when the WM is at $N_{\text{wm}} = 10$ advances the WM $10 \to 11$ and moves the
-    approving device $8 \to 11$ carrying `root_8`)
+    earlier verified `root_M` (`M < N_wm`). Consequently, the **effective counter jump**
+    between the restored historical state M (or an approving device's `stored_counter`) and the
+    new head `N_wm + 1` is **unbounded** (`N_wm + 1 - M ≥ 1`; e.g., reverting to
+    M = 8 when the WM is at `N_wm = 10` advances the WM 10 → 11 and moves the
+    approving device 8 → 11 carrying `root_8`)
     ([counter rules](../ward_transitions.md#why-commits-count-changes-and-reverts-count-one)).
   - *(Note: Because `AES-256-GCM` leaf sealing uses fresh 12-byte random nonces, applying identical
     changes one-by-one versus batched yields the identical final counter, though distinct ciphertext
@@ -51,9 +51,9 @@ Define the canonical fixed-width transition preimage and dual authenticators
   - Reject any transition where `to_counter <= from_counter` (preventing `u32` wraparound).
   - Compute candidate `commit` and `revert` HMAC digests using constant-time comparison
     (`ct_memcmp`).
-  - Accept a `commit` tag iff $1 \le \text{to\_counter} - \text{from\_counter} \le 8$.
+  - Accept a `commit` tag iff `1 ≤ to_counter - from_counter ≤ 8`.
   - Accept a `revert` tag iff **`to_counter - from_counter == 1`** (rejecting any MVP `revert` tag
-    with $\Delta \ne 1$).
+    with Δ ≠ 1).
 - **Signing side effects:** Minting authenticators never advances `stored_head` and immediately
   clears session freshness (`SYNCED_FRESH -> POST_SIGN_STALE`). Authorizing a `revert` persists its
   `pending_revert_tag` in the wallet head slot (`F6.1`), closes the sync round, and terminates the
@@ -83,7 +83,7 @@ back to genesis `(0, SHA-256(0x02))` per `F6.1`):
     transition's `K_auth` tag, and update `cursor = record.from_head`.
   - **Exact landing:** The walk must land **exactly** on `(stored_counter, stored_root)`. Any batch
     transition that jumps across `stored_counter`
-    ($\text{from\_counter} < \text{stored\_counter} < \text{to\_counter}$) or lands on
+    (`from_counter < stored_counter < to_counter`) or lands on
     `stored_counter` with a differing root aborts normal verification. Unaccepted draft writes
     cannot enter because every link is cryptographically pinned by its successor's `from_head`.
 - **Boundary, fork, & revert-banner rules:**
@@ -97,7 +97,7 @@ back to genesis `(0, SHA-256(0x02))` per `F6.1`):
     - If adopted via `pending_revert_tag`, display `"Revert applied"` (never misattributing the
       device's own revert to `"Another device"`).
     - Otherwise, if `revert_count > 0`, display `"History crossed R revert(s)"` (reporting the
-      revert count $R$ accurately rather than calling $R$ a change count).
+      revert count R accurately rather than calling R a change count).
     - Whenever an adoption crosses a walk with `revert_count > 0`, or adopts a single-step /
       `pending_revert_tag` revert where `anchor.to_root != prior_stored_root`, clear
       `has_verified_base = false` on all unoffered queued records of the wallet (`F7.3`) so restored
@@ -130,7 +130,7 @@ Bound memory usage and host stalls across arbitrarily long chains:
 | **Same, per-wallet offline persistence on** | Persist `N` and settle crossed claims via `adoption_intent` (`F6.6`) without setting freshness; warn that missed reverts can strand the device on a discarded branch ([verified read](../threat_model.md#what-a-verified-read-means)). |
 | **Cached attestation supplied in a live round** | Refused (nonce mismatch against `ROUND_OPEN(nonce)`). |
 | **Manager-free MVP build** | Verified `K_auth` chain `N -> M` alone decides; persist `N` without WM freshness. |
-| **Host behind live WM (`N_wm > M`, missing Evolu records)** | Walk cannot run; retain `stored_head = M` and record `ROUND_ATTESTED(att)` so the user can wait for Evolu or authorize an attested revert $N_{\text{wm}} \to N_{\text{wm}} + 1$ (`F7.4`). *(Secondary devices after an attested revert over permanently lost records are an accepted MVP gap; see below.)* |
+| **Host behind live WM (`N_wm > M`, missing Evolu records)** | Walk cannot run; retain `stored_head = M` and record `ROUND_ATTESTED(att)` so the user can wait for Evolu or authorize an attested revert `N_wm → N_wm + 1` (`F7.4`). *(Secondary devices after an attested revert over permanently lost records are an accepted MVP gap; see below.)* |
 | **Offered cached head below `M`** | Refused before requesting any transition records. |
 | **Live WM attests below `M` (`N_wm < M` or `unregistered`)** | Not adopted (unless matching `pending_revert_tag`); record `WM_BEHIND` to enable [roll-forward](../ward_roll_forward.md#evidence-for-each-step) or demoting revert (`F7.4`). |
 | **Equal counter, differing root** | Fork (`WM_FORKED`); only a rejoin switches branches (unless matching `pending_revert_tag`). |
@@ -143,12 +143,12 @@ sets `SYNCED_FRESH` and never bases a write.
 
 ## Planned Post-MVP Extensions
 
-- **Unbounded target jump in `TAG_REVERT` (`Option 1A`, [gaps.md](../gaps.md#3-recovery-availability-and-stranded-devices)):**
-  Extend the `revert` wire format to bind `target_counter: u32be` ($M$, where `to_root == root_M`)
+- **Unbounded target jump in `TAG_REVERT` (bridge walk, [gaps.md](../gaps.md#3-recovery-availability-and-stranded-devices)):**
+  Extend the `revert` wire format to bind `target_counter: u32be` (M, where `to_root == root_M`)
   into `T_body` and `K_auth`, allowing any secondary Trezor at `stored_counter <= M` to step its
-  backwards walk directly from $(N_{\text{wm}} + 1, \text{root}_M)$ to $(M, \text{root}_M)$
-  (verified with $M$'s cached WM receipt and `K_auth` link) without needing permanently lost Evolu
-  records $M + 1 .. N_{\text{wm}}$.
+  backwards walk directly from `(N_wm + 1, root_M)` to `(M, root_M)`
+  (verified with M's cached WM receipt and `K_auth` link) without needing permanently lost Evolu
+  records `M + 1 .. N_wm`.
 
 ## Related
 
