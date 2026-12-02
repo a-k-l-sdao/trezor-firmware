@@ -140,6 +140,14 @@ def _find_message_handler_module(msg_type: int) -> str:
             if msg_type == MessageType.NostrSignEvent:
                 return "apps.nostr.sign_event"
 
+        # asi
+        if msg_type == MessageType.AsiGetAddress:
+            return "apps.asi.get_address"
+        if msg_type == MessageType.AsiGetPublicKey:
+            return "apps.asi.get_public_key"
+        if msg_type == MessageType.AsiSignTransfer:
+            return "apps.asi.sign_transfer"
+
         # tron
         if msg_type == MessageType.TronGetAddress:
             return "apps.tron.get_address"

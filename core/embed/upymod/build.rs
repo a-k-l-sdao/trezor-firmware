@@ -1249,6 +1249,8 @@ impl<'a> MpyBuilder<'a> {
             files.add(src, "apps/tron/*.py")?;
             files.add(src, "trezor/enums/Tron*.py")?;
 
+            files.add(src, "apps/asi/*.py")?;
+
             files.add(src, "apps/ripple/*.py")?;
             files.add(src, "trezor/enums/Ripple*.py")?;
 

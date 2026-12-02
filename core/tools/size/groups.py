@@ -63,6 +63,7 @@ def _categories_func(row: DataRow) -> str | None:
         ),
         "Altcoin apps": lambda row: row.source_definition.startswith(
             (
+                "src/apps/asi/",
                 "src/apps/stellar/",
                 "src/apps/tron/",
                 "src/apps/ripple/",

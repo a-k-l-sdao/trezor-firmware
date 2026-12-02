@@ -17,6 +17,7 @@ PATTERNS = (
 )
 
 ALTCOINS = (
+    "asi",
     "cardano",
     "ethereum",
     "monero",
