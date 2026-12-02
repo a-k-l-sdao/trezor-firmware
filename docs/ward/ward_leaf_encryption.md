@@ -87,5 +87,5 @@ sealed_identity = seal(K_ident,     0x04, leaf_identity)
     leaf with missing, corrupted, HMAC-mismatched, or non-matching `app_id` identity—never exposing
     `"unnamed"` values across application boundaries.
 - **Post-revert dead-branch re-add (Post-MVP):** Relies on `K_auth` transition tags chaining `M..N`
-  to prove wallet origin, latest entry position, and completeness ($N - M$ changes) alongside AEAD
+  to prove wallet origin, latest entry position, and completeness (N - M changes) alongside AEAD
   tags.
